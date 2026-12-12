@@ -1,0 +1,1039 @@
+# School Management System — Build Plan
+
+> **Status:** Build Plan v2.0 — Approved Design  
+> **Companion:** `docs/architecture/architecture.md`  
+> **Purpose:** Single source of truth for what we build, in what order, and how we ship it.  
+> **Last updated:** 7 December 2026
+
+---
+
+# 0. Working Agreement
+
+## 0.1 Branching model — GitFlow-lite
+
+| Branch | Purpose | Merges into |
+|---|---|---|
+| `main` | Production releases | — |
+| `develop` | Integration branch; deployable to staging | `main` through release PR |
+| `feature/<module>-<short-desc>` | One feature or logical module | `develop` |
+| `fix/<short-desc>` | Bug fixes | `develop` |
+| `hotfix/<short-desc>` | Production emergency | `main` and `develop` |
+
+## 0.2 Rules
+
+1. Never commit directly to `main` or `develop`.
+2. One feature branch represents one logical unit of work.
+3. Every feature branch creates a pull request.
+4. Every PR targets `develop` and is squash-merged.
+5. Every PR must pass CI before merging.
+6. Every PR updates the checklist in this file.
+7. Every PR updates architecture documentation if system behavior or design changes.
+8. Database changes require Alembic migrations.
+9. Migrations must be tested on both upgrade and downgrade where rollback is safe.
+10. Never commit secrets or real student personal data.
+
+## 0.3 Commit convention
+
+Use Conventional Commits:
+
+```text
+<type>(<scope>): <subject>
+```
+
+Types:
+
+```text
+feat | fix | chore | docs | refactor | test | perf | ci
+```
+
+Scopes:
+
+```text
+auth | users | academics | students | staff | enrollment |
+timetable | attendance | assessments | results | finance |
+notifications | documents | reports | audit | infra | frontend | api
+```
+
+Examples:
+
+```text
+feat(auth): add jwt login with rotating refresh cookies
+feat(students): add student CRUD endpoints
+test(finance): cover payment allocation and refund calculations
+chore(infra): bootstrap docker compose and CI
+```
+
+## 0.4 Pull request template
+
+```markdown
+## What
+What does this PR deliver?
+
+## Why
+Which build-plan phase or requirement does it satisfy?
+
+Phase:
+Issue:
+
+## How to test
+Exact steps to reproduce and verify the change.
+
+## Checklist
+- [ ] Follows architecture.md
+- [ ] Alembic migration included where required
+- [ ] Migration upgrade and downgrade tested
+- [ ] Unit and integration tests added
+- [ ] No secrets or unnecessary PII in code/logs
+- [ ] API documentation updated
+- [ ] BUILD_PLAN.md checklist updated
+- [ ] Frontend types regenerated if API changed
+```
+
+## 0.5 Definition of Done
+
+A module is complete when:
+
+- [ ] SQLAlchemy models and Alembic migration are implemented.
+- [ ] Database constraints and indexes are included.
+- [ ] Pydantic schemas are implemented.
+- [ ] Service layer contains business rules.
+- [ ] API routers include pagination, filtering and authorization.
+- [ ] Unit and integration tests pass.
+- [ ] Audit records are written for required mutations.
+- [ ] Seed data is updated where necessary.
+- [ ] Frontend workflow is implemented when included in the phase.
+- [ ] API documentation is updated.
+- [ ] Architecture documentation is updated if needed.
+- [ ] CI is green.
+- [ ] PR is merged to `develop`.
+
+---
+
+# 1. Phase Overview
+
+| Phase | Focus | Main deliverables | Exit criteria |
+|---|---|---|---|
+| P0 | Foundation | Repository, Docker, CI, tooling | Development services start and CI passes |
+| P1 | Core database | SQLAlchemy, Alembic, PostgreSQL, shared infrastructure | Migrations and health endpoint work |
+| P2 | Identity and security | Users, roles, permissions, sessions, MFA, audit | Secure authentication loop passes |
+| P3 | School and academics | Settings, years, terms, grades, classes, subjects, rooms | Academic structure can be configured |
+| P4 | People management | Students, guardians, staff, documents | Records and relationships work |
+| P5 | Enrollment | Enrollments, placements, promotion and transfers | Historical class placement is preserved |
+| P6 | Timetable | Teacher assignments, rooms and timetable slots | Conflicts are prevented |
+| P7 | Attendance | Full-day sessions, records and corrections | Attendance workflow is complete |
+| P8 | Assessments and results | Assessments, grading, submission and publication | Published results and report data are correct |
+| P9 | Finance | Fee structures, invoices, payments, allocations and reversals | Balances reconcile correctly |
+| P10 | Communications | In-app notifications, announcements and outbox | Reliable staff notifications work |
+| P11 | Documents and reports | File storage, exports, reports and dashboards | Authorized reports can be generated |
+| P12 | Hardening and deployment | Security, backup, monitoring, load tests | Production readiness demonstrated |
+
+Frontend work is integrated into each business phase. A minimal login interface is implemented during P2 to validate the authentication flow early.
+
+---
+
+# 2. Backend Implementation Phases
+
+Each phase is developed on a feature branch, reviewed through a PR and merged into `develop`.
+
+## PHASE P0 — Foundation
+
+**Branch:** `feature/infra-foundation`
+
+### Tasks
+
+- [ ] Initialize monorepo.
+- [ ] Create `README.md`, `.gitignore`, `.editorconfig` and license.
+- [ ] Create `docs/architecture/architecture.md`.
+- [ ] Create `docs/BUILD_PLAN.md`.
+- [ ] Create `.env.example`.
+- [ ] Configure Docker Compose:
+  - PostgreSQL 16.
+  - Redis 7.
+  - Backend API.
+  - Background worker.
+  - Frontend development service.
+- [ ] Create backend `pyproject.toml`.
+- [ ] Configure Ruff, Black, mypy, Pytest and pytest-asyncio.
+- [ ] Configure frontend Vite, React, TypeScript, ESLint and Prettier.
+- [ ] Configure pre-commit checks.
+- [ ] Configure GitHub Actions CI.
+- [ ] Create pull request template.
+- [ ] Create `main` and `develop` branches.
+- [ ] Configure environment-variable validation.
+
+### PR
+
+`chore(infra): bootstrap monorepo with docker, ci and tooling`
+
+### Exit criteria
+
+- `docker compose up` starts the development services.
+- PostgreSQL and Redis health checks pass.
+- Backend and frontend start.
+- CI passes on the initial application.
+
+---
+
+## PHASE P1 — Core Database and Backend Infrastructure
+
+**Branch:** `feature/core-db-setup`
+
+### Tasks
+
+- [ ] Implement Pydantic settings.
+- [ ] Implement structured JSON logging.
+- [ ] Implement application exception hierarchy.
+- [ ] Configure asynchronous SQLAlchemy engine.
+- [ ] Implement database session dependency.
+- [ ] Create declarative SQLAlchemy base.
+- [ ] Use UUID primary keys.
+- [ ] Use UTC `TIMESTAMPTZ` timestamps.
+- [ ] Do not introduce universal `deleted_at`.
+- [ ] Initialize Alembic.
+- [ ] Configure Alembic metadata discovery.
+- [ ] Implement application factory.
+- [ ] Implement `/health` endpoint.
+- [ ] Configure `/api/v1`.
+- [ ] Configure CORS.
+- [ ] Create integration-test database fixtures.
+- [ ] Create baseline migration.
+- [ ] Add database connectivity tests.
+
+### PR
+
+`feat(infra): add app factory, async database session and alembic baseline`
+
+### Exit criteria
+
+- `GET /health` returns HTTP 200.
+- Database connectivity works.
+- Alembic upgrade succeeds.
+- Tests run against PostgreSQL.
+
+---
+
+## PHASE P2 — Identity, Authentication, Permissions and Audit
+
+**Branch:** `feature/auth-identity`
+
+Split into manageable sub-PRs.
+
+### P2.1 — People and user identity
+
+- [ ] Create `people`.
+- [ ] Create `users`.
+- [ ] Enforce unique person-to-user relationship.
+- [ ] Enforce case-insensitive unique email.
+- [ ] Create `roles`.
+- [ ] Create `permissions`.
+- [ ] Create `user_role_assignments`.
+- [ ] Create `role_permissions`.
+- [ ] Seed the five approved Version 1 roles:
+  - SCHOOL_ADMIN
+  - HEAD_TEACHER
+  - TEACHER
+  - ACCOUNTANT
+  - RECEPTIONIST
+- [ ] Seed initial permission codes.
+- [ ] Implement administrator-managed user creation and deactivation.
+- [ ] Implement secure one-time initial SCHOOL_ADMIN bootstrap.
+- [ ] Ensure there is no public registration.
+
+### P2.2 — Authentication and sessions
+
+- [ ] Implement Argon2id password hashing.
+- [ ] Implement `user_sessions`.
+- [ ] Implement `refresh_tokens`.
+- [ ] Implement login and logout.
+- [ ] Implement access-token cookies.
+- [ ] Implement rotating refresh tokens.
+- [ ] Implement refresh-token reuse detection.
+- [ ] Implement server-side session revocation.
+- [ ] Implement `GET /auth/me`.
+- [ ] Implement password-reset tokens.
+- [ ] Implement login attempt tracking.
+- [ ] Implement rate limiting.
+- [ ] Implement CSRF protection.
+- [ ] Implement configurable inactivity expiry.
+- [ ] Implement administrator session revocation.
+- [ ] Implement account-deactivation session invalidation.
+
+### P2.3 — MFA
+
+- [ ] Implement `user_mfa_methods`.
+- [ ] Implement encrypted TOTP secret storage.
+- [ ] Implement `mfa_recovery_codes`.
+- [ ] Implement hashed, single-use recovery codes.
+- [ ] Enforce MFA for SCHOOL_ADMIN.
+- [ ] Support MFA enrollment for other staff.
+
+### P2.4 — Audit
+
+- [ ] Implement `audit_logs`.
+- [ ] Record security events.
+- [ ] Record sensitive administrative changes.
+- [ ] Record important academic and financial changes.
+- [ ] Record export and document access events where required.
+- [ ] Prevent ordinary application updates or deletion of audit records.
+- [ ] Implement authorized audit-log access.
+
+### PRs
+
+```text
+feat(users): add identity models, roles and permissions
+feat(auth): add secure jwt sessions and refresh rotation
+feat(auth): add mfa and password recovery
+feat(audit): add append-only audit logging
+```
+
+### Exit criteria
+
+- Login, refresh, logout and session revocation work.
+- SCHOOL_ADMIN MFA is enforced.
+- Unauthorized users cannot access protected resources.
+- Audit events are recorded.
+- Browser login flow is verified through a minimal React screen.
+
+---
+
+## PHASE P3 — School Settings and Academic Structure
+
+**Branch:** `feature/academics`
+
+### P3.1 — School settings
+
+- [ ] Create `school_settings`.
+- [ ] Enforce one logical school settings record.
+- [ ] Implement school profile management.
+- [ ] Link the school logo to `stored_files` when document storage is available.
+- [ ] Create `system_settings`.
+- [ ] Implement authorized settings management.
+- [ ] Keep secrets outside database settings.
+
+### P3.2 — Academic structure
+
+- [ ] Create `academic_years`.
+- [ ] Enforce at most one current academic year.
+- [ ] Create `academic_terms`.
+- [ ] Enforce term/year relationships.
+- [ ] Enforce valid and non-overlapping term dates.
+- [ ] Create `grade_levels`.
+- [ ] Create reusable `class_sections`.
+- [ ] Do not add academic-year ownership to class sections.
+- [ ] Do not add class-teacher or room fields to class sections.
+- [ ] Create `subjects`.
+- [ ] Create `rooms`.
+- [ ] Implement authorized CRUD operations.
+
+### P3.3 — Academic configuration tests
+
+- [ ] Test one-current-year rule.
+- [ ] Test term date validation.
+- [ ] Test duplicate grade and class codes.
+- [ ] Test reusable class sections across academic years.
+- [ ] Test settings permissions.
+
+### PRs
+
+```text
+feat(school): add school profile and system settings
+feat(academics): add academic years and terms
+feat(academics): add grades, reusable classes, subjects and rooms
+```
+
+### Exit criteria
+
+SCHOOL_ADMIN can configure a complete academic year, its terms, grades, reusable class sections and subjects.
+
+---
+
+## PHASE P4 — Students, Guardians and Staff
+
+**Branch:** `feature/people-management`
+
+### P4.1 — Students
+
+- [ ] Create `students`.
+- [ ] Link students to `people`.
+- [ ] Implement student CRUD.
+- [ ] Implement admission-number generation.
+- [ ] Support configurable admission-number format.
+- [ ] Support manual legacy admission numbers.
+- [ ] Enforce uniqueness and never recycle admission numbers.
+- [ ] Implement admission validation.
+- [ ] Implement authorized student archival.
+
+### P4.2 — Guardians
+
+- [ ] Create `guardians`.
+- [ ] Create `student_guardians`.
+- [ ] Enforce unique guardian/student relationship.
+- [ ] Enforce one primary guardian per student.
+- [ ] Implement multiple guardians per student.
+- [ ] Implement one guardian linked to multiple students.
+- [ ] Implement guardian relationship management.
+- [ ] Do not create guardian login accounts.
+- [ ] Do not implement guardian portal access.
+
+### P4.3 — Staff
+
+- [ ] Create `departments`.
+- [ ] Create `staff`.
+- [ ] Link staff to `people`.
+- [ ] Enforce unique employee numbers.
+- [ ] Implement staff CRUD.
+- [ ] Implement employment status management.
+- [ ] Keep staff login accounts separate from staff records.
+- [ ] Restrict user-account creation to authorized administrators.
+
+### P4.4 — Documents
+
+- [ ] Create `stored_files`.
+- [ ] Configure private object storage.
+- [ ] Implement upload authorization.
+- [ ] Implement file type and size validation.
+- [ ] Create `student_documents`.
+- [ ] Create `staff_documents`.
+- [ ] Implement authorized downloads.
+- [ ] Prevent deletion of referenced files.
+
+### PRs
+
+```text
+feat(students): add student records and admission numbering
+feat(guardians): add guardian profiles and student relationships
+feat(staff): add staff and department management
+feat(documents): add private student and staff document storage
+```
+
+### Exit criteria
+
+An authorized administrator can create and manage a complete student record, guardian relationships, staff records and associated documents.
+
+---
+
+## PHASE P5 — Enrollment, Placement and Promotion
+
+**Branch:** `feature/enrollment`
+
+### Tasks
+
+- [ ] Create `enrollments`.
+- [ ] Enforce unique student/year enrollment.
+- [ ] Create `class_placements`.
+- [ ] Support enrollment without a class placement.
+- [ ] Support multiple historical placements.
+- [ ] Enforce one active placement.
+- [ ] Prevent overlapping placement periods.
+- [ ] Validate placement dates against academic year.
+- [ ] Implement transactional class-capacity checks.
+- [ ] Implement student class roster endpoint.
+- [ ] Implement class transfer workflow.
+- [ ] Preserve historical placements.
+- [ ] Implement annual promotion workflow.
+- [ ] Implement repeat, transfer, withdrawal and unassigned decisions.
+- [ ] Require administrator review for promotion decisions.
+- [ ] Implement class-teacher assignment management.
+
+### PR
+
+`feat(enrollment): add annual enrollment, class placements and transfer workflows`
+
+### Exit criteria
+
+- Students can be enrolled for an academic year.
+- Students can remain unassigned.
+- Transfers preserve history.
+- Capacity cannot be exceeded through concurrent requests.
+- Promotion creates the next academic year's enrollment.
+- No automatic blanket promotion occurs.
+
+---
+
+## PHASE P6 — Timetable
+
+**Branch:** `feature/timetable`
+
+### Tasks
+
+- [ ] Create `class_subject_assignments`.
+- [ ] Create `timetable_slots`.
+- [ ] Link assignments to academic years, classes, subjects and staff.
+- [ ] Support effective dates.
+- [ ] Support optional room assignment.
+- [ ] Implement weekly timetable management.
+- [ ] Prevent teacher double-booking.
+- [ ] Prevent class timetable overlaps.
+- [ ] Prevent room double-booking.
+- [ ] Validate assignment date ranges.
+- [ ] Implement timetable CRUD.
+- [ ] Implement class timetable view.
+- [ ] Implement teacher timetable view.
+- [ ] Preserve timetable history.
+
+### PR
+
+`feat(timetable): add academic assignments and conflict-safe timetable management`
+
+### Exit criteria
+
+Administrators can manage timetables without teacher, class or room conflicts. Teachers can view their assigned timetable.
+
+---
+
+## PHASE P7 — Attendance
+
+**Branch:** `feature/attendance`
+
+### Tasks
+
+- [ ] Create `attendance_sessions`.
+- [ ] Create `attendance_records`.
+- [ ] Create `attendance_correction_requests`.
+- [ ] Enforce one full-day session per class/date.
+- [ ] Enforce one attendance record per student/session.
+- [ ] Validate student placement on attendance date.
+- [ ] Implement bulk attendance entry.
+- [ ] Implement OPEN, SUBMITTED and LOCKED workflow.
+- [ ] Allow authorized teachers to mark attendance.
+- [ ] Allow corrections while session is open.
+- [ ] Implement correction requests after submission.
+- [ ] Require authorized SCHOOL_ADMIN or HEAD_TEACHER review.
+- [ ] Prevent ordinary edits to locked sessions.
+- [ ] Preserve correction history.
+- [ ] Implement attendance summaries and reports.
+
+### PR
+
+`feat(attendance): add full-day attendance and authorized correction workflow`
+
+### Exit criteria
+
+Teachers can record attendance for assigned classes. Submitted corrections require authorization. Historical attendance remains accurate.
+
+---
+
+## PHASE P8 — Assessments, Grading and Results
+
+**Branch:** `feature/assessments`
+
+### P8.1 — Grading
+
+- [ ] Create `grading_scales`.
+- [ ] Create `grading_scale_levels`.
+- [ ] Implement versioned grading scales.
+- [ ] Validate grading ranges.
+- [ ] Prevent overlapping grade ranges.
+- [ ] Preserve grading versions used by published results.
+
+### P8.2 — Assessments
+
+- [ ] Create `assessments`.
+- [ ] Create class/subject/term assessment workflow.
+- [ ] Separate operational and result workflow statuses.
+- [ ] Implement assessment creation and editing.
+- [ ] Validate maximum marks and assessment dates.
+- [ ] Enforce teacher class/subject assignment permissions.
+
+### P8.3 — Results
+
+- [ ] Create `exam_results`.
+- [ ] Enforce unique assessment/student result.
+- [ ] Validate marks.
+- [ ] Calculate grades server-side.
+- [ ] Store grade and points snapshots.
+- [ ] Implement result entry.
+- [ ] Implement teacher submission.
+- [ ] Implement administrator/head-teacher review.
+- [ ] Implement return-for-correction workflow.
+- [ ] Implement approval and publication.
+- [ ] Create `result_correction_requests`.
+- [ ] Create immutable result revision history.
+- [ ] Prevent silent published-result changes.
+- [ ] Implement published-results reporting.
+
+### PRs
+
+```text
+feat(assessments): add assessment and grading configuration
+feat(results): add mark entry and result computation
+feat(results): add submission, review and publication workflow
+feat(results): add authorized published-result corrections
+```
+
+### Exit criteria
+
+Teachers can enter and submit results. Authorized administrators can review and publish them. Published results remain historically consistent.
+
+---
+
+## PHASE P9 — Financial Management
+
+**Branch:** `feature/finance`
+
+This phase requires careful transaction and accounting tests.
+
+### P9.1 — Fee configuration
+
+- [ ] Create `fee_categories`.
+- [ ] Create `fee_structures`.
+- [ ] Create `fee_structure_items`.
+- [ ] Support annual and term-specific charges.
+- [ ] Enforce term/year consistency.
+- [ ] Implement authorized fee-structure management.
+- [ ] Implement approved student discounts.
+- [ ] Ensure discount values are validated.
+
+### P9.2 — Invoices
+
+- [ ] Create `invoices`.
+- [ ] Create `invoice_items`.
+- [ ] Create `invoice_adjustments`.
+- [ ] Support annual and term-specific invoices.
+- [ ] Link invoices to student enrollment.
+- [ ] Snapshot fee descriptions and amounts.
+- [ ] Implement invoice generation.
+- [ ] Implement invoice issue and void workflows.
+- [ ] Calculate invoice totals server-side.
+- [ ] Derive invoice balances from authoritative records.
+
+### P9.3 — Payments
+
+- [ ] Create `payment_methods`.
+- [ ] Create `payments`.
+- [ ] Create `payment_allocations`.
+- [ ] Create `payment_transactions`.
+- [ ] Implement manual payment recording.
+- [ ] Implement unique payment references.
+- [ ] Implement receipt numbering.
+- [ ] Support partial payments.
+- [ ] Support one payment across multiple invoices.
+- [ ] Support multiple payments against one invoice.
+- [ ] Prevent over-allocation.
+- [ ] Enforce same-student payment/invoice relationships.
+
+### P9.4 — Refunds and reversals
+
+- [ ] Create `refunds`.
+- [ ] Create `refund_allocations`.
+- [ ] Create `payment_adjustment_requests`.
+- [ ] Create `payment_reversals`.
+- [ ] Create `payment_reversal_allocations`.
+- [ ] Implement refund request and approval.
+- [ ] Implement refund processing.
+- [ ] Implement reversal request and approval.
+- [ ] Implement reversal processing.
+- [ ] Prevent over-refunding.
+- [ ] Prevent over-reversal.
+- [ ] Reconcile refund and reversal allocations against invoice balances.
+- [ ] Preserve original payment and allocation history.
+
+### P9.5 — Financial reports and tests
+
+- [ ] Implement student balances.
+- [ ] Implement invoice statements.
+- [ ] Implement collection reports.
+- [ ] Implement outstanding-balance reports.
+- [ ] Implement payment reconciliation.
+- [ ] Test concurrent allocations.
+- [ ] Test duplicate payment references.
+- [ ] Test refund and reversal limits.
+- [ ] Test invoice balance calculations.
+- [ ] Test transaction rollback.
+
+### P9.6 — Future M-Pesa integration
+
+- [ ] Implement Daraja integration when scheduled.
+- [ ] Implement STK push.
+- [ ] Implement callback validation.
+- [ ] Implement provider transaction matching.
+- [ ] Implement duplicate callback protection.
+- [ ] Implement delayed transaction reconciliation.
+- [ ] Implement provider failure handling.
+
+M-Pesa integration is not required for the initial manual-payment workflow.
+
+### PRs
+
+```text
+feat(finance): add fee structures and invoice generation
+feat(finance): add manual payments and allocations
+feat(finance): add refunds and payment reversals
+feat(finance): add financial reports and reconciliation
+```
+
+### Exit criteria
+
+Financial balances reconcile correctly. Refunds and reversals preserve complete history. Concurrent and duplicate operations cannot corrupt balances.
+
+---
+
+## PHASE P10 — Communications
+
+**Branch:** `feature/communications`
+
+### Tasks
+
+- [ ] Create `notification_templates`.
+- [ ] Create `notifications`.
+- [ ] Create `notification_preferences`.
+- [ ] Create `notification_outbox`.
+- [ ] Create `notification_delivery_attempts`.
+- [ ] Implement in-app staff notifications.
+- [ ] Implement notification read status.
+- [ ] Implement outbox event creation.
+- [ ] Implement worker processing.
+- [ ] Implement idempotency protection.
+- [ ] Implement retry and failure handling.
+- [ ] Create `announcements`.
+- [ ] Create `announcement_audiences`.
+- [ ] Implement staff announcement management.
+- [ ] Create `academic_events`.
+- [ ] Implement one-time academic calendar events.
+
+SMS and email are deferred.
+
+### PR
+
+`feat(comms): add staff notifications, announcements and transactional outbox`
+
+### Exit criteria
+
+Business events reliably create in-app notifications. Retries do not create duplicate notifications.
+
+---
+
+## PHASE P11 — Reports, Exports and Dashboards
+
+**Branch:** `feature/reports`
+
+### Tasks
+
+- [ ] Implement student reports.
+- [ ] Implement attendance reports.
+- [ ] Implement academic reports.
+- [ ] Implement published report cards.
+- [ ] Implement financial reports.
+- [ ] Implement staff reports.
+- [ ] Implement dashboard summaries.
+- [ ] Create `report_exports`.
+- [ ] Create optional `saved_report_filters`.
+- [ ] Link exports to `stored_files`.
+- [ ] Implement PDF generation using WeasyPrint.
+- [ ] Implement Excel exports.
+- [ ] Implement CSV exports.
+- [ ] Implement background generation for large reports.
+- [ ] Implement export authorization.
+- [ ] Implement export expiry and retention.
+- [ ] Implement dashboard caching where appropriate.
+
+### PR
+
+`feat(reports): add authorized dashboards, reports and exports`
+
+### Exit criteria
+
+Authorized users can generate the reports permitted by their roles. Report cards use published results. Financial reports reconcile with financial records.
+
+---
+
+## PHASE P12 — Hardening, Backups and Production Deployment
+
+**Branch:** `feature/production-hardening`
+
+### Security
+
+- [ ] Review authentication and authorization.
+- [ ] Verify SCHOOL_ADMIN MFA enforcement.
+- [ ] Verify session revocation.
+- [ ] Verify CSRF and CORS controls.
+- [ ] Verify rate limiting.
+- [ ] Validate uploads and downloads.
+- [ ] Verify sensitive-data redaction.
+- [ ] Run dependency security audits.
+- [ ] Review audit-log access.
+
+### Database and performance
+
+- [ ] Review indexes.
+- [ ] Inspect important queries using `EXPLAIN ANALYZE`.
+- [ ] Review N+1 queries.
+- [ ] Test transaction and locking behavior.
+- [ ] Run realistic load tests.
+- [ ] Validate connection pool settings.
+- [ ] Review data retention and archival.
+
+### Backups and recovery
+
+- [ ] Implement daily PostgreSQL backup.
+- [ ] Store encrypted off-site copies.
+- [ ] Create `backup_records`.
+- [ ] Create `restore_test_records`.
+- [ ] Define retention policy.
+- [ ] Define RPO and RTO.
+- [ ] Perform restore test.
+- [ ] Document recovery procedure.
+
+### Deployment
+
+- [ ] Configure production Docker Compose.
+- [ ] Configure Caddy and HTTPS.
+- [ ] Configure environment secrets.
+- [ ] Configure separate migration deployment job.
+- [ ] Configure health checks.
+- [ ] Configure monitoring and alerts.
+- [ ] Configure centralized structured logging.
+- [ ] Create `docs/RUNBOOK.md`.
+- [ ] Verify production database backup.
+- [ ] Verify production login and critical workflows.
+
+### PR
+
+`chore(infra): complete production hardening, backups and deployment`
+
+### Exit criteria
+
+Production deployment succeeds. Security checks pass. Backup restoration is demonstrated. Critical workflows pass end-to-end tests.
+
+---
+
+# 3. Frontend Implementation Plan
+
+Frontend development is integrated with backend phases. Each workflow should be implemented after its API and business rules are ready.
+
+## F0 — Frontend Foundation
+
+**Branch:** `feature/frontend-foundation`
+
+- [ ] Initialize Vite, React and TypeScript.
+- [ ] Configure strict TypeScript.
+- [ ] Configure Tailwind and shadcn/ui.
+- [ ] Configure ESLint and Prettier.
+- [ ] Configure React Router.
+- [ ] Configure TanStack Query.
+- [ ] Configure generated OpenAPI types.
+- [ ] Configure openapi-fetch.
+- [ ] Configure cookie credentials.
+- [ ] Implement API error handling.
+- [ ] Implement application layout.
+- [ ] Implement sidebar, topbar and breadcrumbs.
+- [ ] Implement reusable form and table components.
+
+## F1 — Authentication and Access
+
+**Branch:** `feature/frontend-auth`
+
+- [ ] Login screen.
+- [ ] Forgot-password screen.
+- [ ] Reset-password screen.
+- [ ] MFA verification.
+- [ ] Authentication context.
+- [ ] Protected routes.
+- [ ] Role-based navigation.
+- [ ] Session refresh.
+- [ ] Logout.
+- [ ] Session-expiry handling.
+
+## F2 — School and Academic Management
+
+**Branch:** `feature/frontend-academics`
+
+- [ ] School profile settings.
+- [ ] System settings.
+- [ ] Academic-year management.
+- [ ] Term management.
+- [ ] Grade-level management.
+- [ ] Reusable class-section management.
+- [ ] Subject management.
+- [ ] Room management.
+
+## F3 — People Management
+
+**Branch:** `feature/frontend-people`
+
+- [ ] Student list and filters.
+- [ ] Student detail page.
+- [ ] Student create/edit forms.
+- [ ] Admission-number workflow.
+- [ ] Guardian management.
+- [ ] Student-guardian relationship management.
+- [ ] Staff list and detail pages.
+- [ ] Department management.
+- [ ] Student and staff document uploads.
+
+## F4 — Enrollment and Timetable
+
+**Branch:** `feature/frontend-enrollment-timetable`
+
+- [ ] Enrollment workflow.
+- [ ] Unassigned student list.
+- [ ] Class placement workflow.
+- [ ] Transfer workflow.
+- [ ] Promotion review.
+- [ ] Class roster.
+- [ ] Class-teacher assignment.
+- [ ] Class-subject-teacher assignment.
+- [ ] Timetable editor.
+- [ ] Timetable conflict feedback.
+- [ ] Class timetable view.
+- [ ] Teacher timetable view.
+
+## F5 — Attendance
+
+**Branch:** `feature/frontend-attendance`
+
+- [ ] Teacher selects assigned class.
+- [ ] Bulk full-day attendance entry.
+- [ ] Attendance submission.
+- [ ] Attendance history.
+- [ ] Attendance summary.
+- [ ] Correction request form.
+- [ ] Authorized correction review.
+- [ ] Locked-session handling.
+
+## F6 — Assessments and Results
+
+**Branch:** `feature/frontend-assessments`
+
+- [ ] Grading-scale management.
+- [ ] Assessment creation.
+- [ ] Assessment list and detail.
+- [ ] Marks entry grid.
+- [ ] Submission workflow.
+- [ ] Review and return workflow.
+- [ ] Approval and publication.
+- [ ] Result correction request.
+- [ ] Published result view.
+- [ ] Report-card preview.
+
+## F7 — Finance
+
+**Branch:** `feature/frontend-finance`
+
+- [ ] Fee category management.
+- [ ] Fee structure editor.
+- [ ] Fee discount workflow.
+- [ ] Invoice generation.
+- [ ] Invoice list and detail.
+- [ ] Invoice adjustment workflow.
+- [ ] Payment recording.
+- [ ] Payment allocation.
+- [ ] Receipt view and download.
+- [ ] Refund request and review.
+- [ ] Payment reversal workflow.
+- [ ] Payment reconciliation.
+- [ ] Financial reports.
+
+## F8 — Communications
+
+**Branch:** `feature/frontend-communications`
+
+- [ ] In-app notification list.
+- [ ] Notification read status.
+- [ ] Notification preferences.
+- [ ] Announcement creation and publishing.
+- [ ] Announcement audience selection.
+- [ ] Academic calendar management.
+- [ ] Notification delivery status for authorized administrators.
+
+## F9 — Documents, Reports and Dashboards
+
+**Branch:** `feature/frontend-reports`
+
+- [ ] Student documents.
+- [ ] Staff documents.
+- [ ] Report export requests.
+- [ ] Export status and downloads.
+- [ ] Student reports.
+- [ ] Attendance reports.
+- [ ] Academic reports.
+- [ ] Financial reports.
+- [ ] Admin dashboard.
+- [ ] Head-teacher dashboard.
+- [ ] Teacher dashboard.
+- [ ] Accountant dashboard.
+- [ ] Receptionist dashboard.
+
+## F10 — Polish and Release
+
+**Branch:** `feature/frontend-polish`
+
+- [ ] Empty states.
+- [ ] Loading states.
+- [ ] Error states.
+- [ ] Responsive mobile and tablet layouts.
+- [ ] Accessibility review.
+- [ ] Keyboard navigation.
+- [ ] Form validation review.
+- [ ] Permission-based navigation review.
+- [ ] Bundle-size review.
+- [ ] Lazy-loaded routes.
+- [ ] End-to-end workflow verification.
+
+---
+
+# 4. Release Process
+
+1. Complete phase checklists on `develop`.
+2. Ensure CI is green.
+3. Deploy to staging.
+4. Run critical end-to-end workflows.
+5. Verify migrations and database integrity.
+6. Verify backups and restore readiness.
+7. Open release PR from `develop` to `main`.
+8. Review and merge the release PR.
+9. Tag the release.
+10. Deploy to production.
+11. Update `CHANGELOG.md`.
+12. Monitor the release.
+13. Run a backup restore drill according to the recovery schedule.
+
+---
+
+# 5. Progress Tracker
+
+Update this table as implementation progresses.
+
+| Phase | Module | Branch | PR | Merged |
+|---|---|---|---|---|
+| P0 | Foundation | | | ☐ |
+| P1 | Core database | | | ☐ |
+| P2 | Identity and security | | | ☐ |
+| P3 | School and academics | | | ☐ |
+| P4 | People management | | | ☐ |
+| P5 | Enrollment | | | ☐ |
+| P6 | Timetable | | | ☐ |
+| P7 | Attendance | | | ☐ |
+| P8 | Assessments and results | | | ☐ |
+| P9 | Finance | | | ☐ |
+| P10 | Communications | | | ☐ |
+| P11 | Reports and exports | | | ☐ |
+| P12 | Hardening and deployment | | | ☐ |
+| F0 | Frontend foundation | | | ☐ |
+| F1 | Authentication | | | ☐ |
+| F2 | School and academics | | | ☐ |
+| F3 | People management | | | ☐ |
+| F4 | Enrollment and timetable | | | ☐ |
+| F5 | Attendance | | | ☐ |
+| F6 | Assessments and results | | | ☐ |
+| F7 | Finance | | | ☐ |
+| F8 | Communications | | | ☐ |
+| F9 | Reports and dashboards | | | ☐ |
+| F10 | Polish and release | | | ☐ |
+
+---
+
+# 6. Implementation Rules
+
+1. `architecture.md` is the source of truth for system architecture and approved domain relationships.
+2. `BUILD_PLAN.md` is the source of truth for implementation order and progress.
+3. The database schema is implemented using SQLAlchemy models and Alembic migrations.
+4. SQL examples in documentation are explanatory; do not run illustrative snippets as production setup instructions.
+5. Every business rule must be implemented and tested in the backend.
+6. Database constraints must protect critical integrity rules.
+7. Financial and academic history must not be silently overwritten.
+8. No feature outside approved Version 1 scope should be introduced without an explicit design decision.
+9. Complete one logical feature branch and PR at a time.
+10. Update both documents whenever an approved architecture or implementation decision changes.
+
+**Build Plan v2.0 — Approved Design.**
