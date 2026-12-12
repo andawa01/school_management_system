@@ -1,0 +1,83 @@
+# School Management System
+
+Backend API and frontend for a school management system.
+
+## Contents
+
+| Path | What it holds |
+|---|---|
+| `backend/` | FastAPI + SQLAlchemy + Alembic API |
+| `frontend/` | React + TypeScript + Vite app |
+| `docs/` | Build plan and architecture documents |
+
+Read `docs/BUILD_PLAN.md` for the phase order, and `docs/architecture/architecture.md` for the system design.
+
+## Requirements
+
+- Docker and Docker Compose, or
+- Python 3.12 and Node.js 22 for local development
+
+## Run with Docker Compose
+
+```bash
+cp .env.example .env      # then set JWT_SECRET_KEY and POSTGRES_PASSWORD
+docker compose up --build
+```
+
+| Service | URL |
+|---|---|
+| Frontend | http://localhost:5173 |
+| Backend | http://localhost:8000 |
+| PostgreSQL | localhost:5434 |
+| Redis | localhost:6381 |
+
+The containers use host ports 5434 and 6381 so they do not clash with a local PostgreSQL or Redis on the default ports.
+
+## Run without Docker
+
+Backend:
+
+```bash
+cd backend
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements-dev.txt
+cp .env.example .env      # set DATABASE_URL and JWT_SECRET_KEY
+alembic upgrade head
+uvicorn app.main:app --reload
+```
+
+Frontend:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+## Checks
+
+Backend:
+
+```bash
+cd backend
+ruff check .
+black --check .
+mypy app
+pytest
+```
+
+Frontend:
+
+```bash
+cd frontend
+npm run lint
+npm run format:check
+npm run build
+```
+
+Install the git hooks once with `pre-commit install`.
+
+## Branches
+
+`main` holds releases. `develop` holds integration work. Work on `feature/<module>-<short-desc>` or `fix/<short-desc>` and open a pull request into `develop`.
