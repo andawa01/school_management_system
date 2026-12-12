@@ -1,9 +1,63 @@
-"""Application entry point.
+"""Application entry point and factory."""
 
-Minimal for P0 so the development service starts.
-The app factory, /health endpoint, /api/v1 router and CORS arrive in P1.
-"""
+import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
-app = FastAPI(title="School Management System")
+from app.api.v1.router import api_router
+from app.core.config import settings
+from app.core.exceptions import register_exception_handlers
+from app.core.logging import setup_logging
+
+logger = logging.getLogger(__name__)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    logger.info(
+        "application_startup",
+        extra={"environment": settings.APP_ENV, "debug": settings.DEBUG},
+    )
+    yield
+    logger.info("application_shutdown")
+
+
+def create_app() -> FastAPI:
+    """Build and configure the FastAPI application."""
+
+    setup_logging(settings.LOG_LEVEL)
+
+    application = FastAPI(
+        title=settings.APP_NAME,
+        debug=settings.DEBUG,
+        lifespan=lifespan,
+    )
+
+    application.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origin_list,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    register_exception_handlers(application)
+    application.include_router(api_router, prefix=settings.API_V1_PREFIX)
+
+    @application.get("/health", tags=["health"])
+    async def liveness() -> dict[str, str]:
+        """Report that the process is running. Does not touch the database."""
+
+        return {
+            "status": "ok",
+            "application": settings.APP_NAME,
+            "environment": settings.APP_ENV,
+        }
+
+    return application
+
+
+app = create_app()
