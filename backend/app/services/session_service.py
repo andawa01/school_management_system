@@ -22,6 +22,75 @@ class RefreshTokenRotationResult:
     raw_refresh_token: str | None = None
 
 
+def session_is_usable(user_session: UserSession, now: datetime) -> bool:
+    """Report whether a session may still be used."""
+
+    return user_session.revoked_at is None and user_session.expires_at > now
+
+
+def session_expired_by_inactivity(user_session: UserSession, now: datetime) -> bool:
+    """Report whether the session passed its inactivity limit."""
+
+    inactivity = timedelta(minutes=settings.SESSION_INACTIVITY_MINUTES)
+    return now - user_session.last_activity_at > inactivity
+
+
+async def revoke_session(
+    db: AsyncSession,
+    user_session: UserSession,
+    reason: str,
+) -> None:
+    """Revoke one session and its refresh tokens.
+
+    The caller commits the transaction.
+    """
+
+    now = datetime.now(UTC)
+
+    if user_session.revoked_at is None:
+        user_session.revoked_at = now
+        user_session.revocation_reason = reason
+
+    await db.execute(
+        update(RefreshToken)
+        .where(
+            RefreshToken.session_id == user_session.id,
+            RefreshToken.revoked_at.is_(None),
+        )
+        .values(revoked_at=now)
+        .execution_options(synchronize_session=False)
+    )
+
+    await db.flush()
+
+
+async def revoke_user_sessions(
+    db: AsyncSession,
+    user_id: uuid.UUID,
+    reason: str,
+) -> int:
+    """Revoke every open session of a user. Returns the number revoked.
+
+    The caller commits the transaction.
+    """
+
+    sessions = (
+        await db.execute(
+            select(UserSession).where(
+                UserSession.user_id == user_id,
+                UserSession.revoked_at.is_(None),
+            )
+        )
+    ).scalars()
+
+    revoked = 0
+    for user_session in sessions:
+        await revoke_session(db, user_session, reason)
+        revoked += 1
+
+    return revoked
+
+
 async def create_session_with_refresh_token(
     db: AsyncSession,
     user_id: uuid.UUID,

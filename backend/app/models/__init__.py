@@ -11,7 +11,7 @@ from app.models.identity import (
 )
 
 # Import security models.
-from app.models.security import RefreshToken, UserSession
+from app.models.security import LoginAttempt, RefreshToken, UserSession
 
 __all__ = [
     "Base",
@@ -23,4 +23,5 @@ __all__ = [
     "RolePermission",
     "UserSession",
     "RefreshToken",
+    "LoginAttempt",
 ]

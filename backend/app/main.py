@@ -7,6 +7,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.middleware import CSRFMiddleware
 from app.api.v1.router import api_router
 from app.core.config import settings
 from app.core.exceptions import register_exception_handlers
@@ -36,6 +37,9 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
 
+    # CSRF is added first so that CORS wraps it and adds its headers
+    # to rejection responses.
+    application.add_middleware(CSRFMiddleware)
     application.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origin_list,

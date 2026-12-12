@@ -55,6 +55,22 @@ npm install
 npm run dev
 ```
 
+## Authentication API
+
+| Method | Path | What it does |
+|---|---|---|
+| POST | `/api/v1/auth/login` | Check credentials, open a session, set the cookies |
+| POST | `/api/v1/auth/refresh` | Rotate the refresh token and issue a new access token |
+| POST | `/api/v1/auth/logout` | Revoke the session and clear the cookies |
+| GET | `/api/v1/auth/me` | The signed-in user, with roles and permissions |
+| GET | `/api/v1/auth/sessions` | The signed-in user's open sessions |
+| DELETE | `/api/v1/auth/sessions/{id}` | Revoke one of your own sessions |
+| POST | `/api/v1/users` | Create an account. Needs `users.manage` |
+| PATCH | `/api/v1/users/{id}/deactivate` | Deactivate an account. Needs `users.manage` |
+| DELETE | `/api/v1/users/{id}/sessions` | Revoke all sessions of a user. Needs `users.manage` |
+
+Tokens travel in HttpOnly cookies. The login response also sets a readable `csrf_token` cookie. Every unsafe request (POST, PUT, PATCH, DELETE) must send that value back in the `X-CSRF-Token` header.
+
 ## Administration commands
 
 There is no public registration. Accounts are created from the command line.
