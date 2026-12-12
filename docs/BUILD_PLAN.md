@@ -180,24 +180,24 @@ Each phase is developed on a feature branch, reviewed through a PR and merged in
 
 ### Tasks
 
-- [ ] Implement Pydantic settings.
-- [ ] Implement structured JSON logging.
-- [ ] Implement application exception hierarchy.
-- [ ] Configure asynchronous SQLAlchemy engine.
-- [ ] Implement database session dependency.
-- [ ] Create declarative SQLAlchemy base.
-- [ ] Use UUID primary keys.
-- [ ] Use UTC `TIMESTAMPTZ` timestamps.
-- [ ] Do not introduce universal `deleted_at`.
-- [ ] Initialize Alembic.
-- [ ] Configure Alembic metadata discovery.
-- [ ] Implement application factory.
-- [ ] Implement `/health` endpoint.
-- [ ] Configure `/api/v1`.
-- [ ] Configure CORS.
-- [ ] Create integration-test database fixtures.
-- [ ] Create baseline migration.
-- [ ] Add database connectivity tests.
+- [x] Implement Pydantic settings.
+- [x] Implement structured JSON logging.
+- [x] Implement application exception hierarchy. _(RFC 9457 Problem Details responses.)_
+- [x] Configure asynchronous SQLAlchemy engine.
+- [x] Implement database session dependency.
+- [x] Create declarative SQLAlchemy base.
+- [x] Use UUID primary keys.
+- [x] Use UTC `TIMESTAMPTZ` timestamps.
+- [x] Do not introduce universal `deleted_at`.
+- [x] Initialize Alembic.
+- [x] Configure Alembic metadata discovery.
+- [x] Implement application factory.
+- [x] Implement `/health` endpoint. _(Liveness at `/health`, readiness with database check at `/api/v1/health`.)_
+- [x] Configure `/api/v1`.
+- [x] Configure CORS.
+- [x] Create integration-test database fixtures.
+- [x] Create baseline migration.
+- [x] Add database connectivity tests.
 
 ### PR
 
@@ -997,7 +997,7 @@ Update this table as implementation progresses.
 | Phase | Module | Branch | PR | Merged |
 |---|---|---|---|---|
 | P0 | Foundation | feature/infra-foundation | — | ☐ |
-| P1 | Core database | | | ☐ |
+| P1 | Core database | feature/core-db-setup | — | ☐ |
 | P2 | Identity and security | | | ☐ |
 | P3 | School and academics | | | ☐ |
 | P4 | People management | | | ☐ |

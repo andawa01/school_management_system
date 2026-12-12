@@ -7,8 +7,17 @@ class Settings(BaseSettings):
     APP_NAME: str = "School Management System"
     APP_ENV: str = "development"
     DEBUG: bool = False
+    LOG_LEVEL: str = "INFO"
+
+    API_V1_PREFIX: str = "/api/v1"
+
+    # Comma-separated list of allowed frontend origins.
+    CORS_ORIGINS: str = "http://localhost:5173"
 
     DATABASE_URL: str
+    # Optional database for tests. Defaults to DATABASE_URL with "_test"
+    # added to the database name.
+    TEST_DATABASE_URL: str | None = None
 
     # Authentication
     JWT_SECRET_KEY: str
@@ -26,6 +35,11 @@ class Settings(BaseSettings):
         case_sensitive=False,
         extra="ignore",
     )
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        origins = self.CORS_ORIGINS.split(",")
+        return [origin.strip() for origin in origins if origin.strip()]
 
 
 @lru_cache

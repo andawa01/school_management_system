@@ -67,6 +67,12 @@ mypy app
 pytest
 ```
 
+The backend tests need a PostgreSQL server. They use `TEST_DATABASE_URL` when it is set. Otherwise they use your `DATABASE_URL` with `_test` added to the database name. The test database is created if it does not exist, and its schema is rebuilt for each test session. Point the tests at the Compose database with:
+
+```bash
+export TEST_DATABASE_URL=postgresql+asyncpg://school_app:<password>@127.0.0.1:5434/school_management_test
+```
+
 Frontend:
 
 ```bash
