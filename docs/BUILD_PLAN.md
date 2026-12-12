@@ -141,25 +141,25 @@ Each phase is developed on a feature branch, reviewed through a PR and merged in
 
 ### Tasks
 
-- [ ] Initialize monorepo.
-- [ ] Create `README.md`, `.gitignore`, `.editorconfig` and license.
-- [ ] Create `docs/architecture/architecture.md`.
-- [ ] Create `docs/BUILD_PLAN.md`.
-- [ ] Create `.env.example`.
-- [ ] Configure Docker Compose:
+- [x] Initialize monorepo.
+- [x] Create `README.md`, `.gitignore`, `.editorconfig` and license. _(License file still to be chosen and added.)_
+- [x] Create `docs/architecture/architecture.md`.
+- [x] Create `docs/BUILD_PLAN.md`.
+- [x] Create `.env.example`.
+- [x] Configure Docker Compose:
   - PostgreSQL 16.
   - Redis 7.
   - Backend API.
   - Background worker.
   - Frontend development service.
-- [ ] Create backend `pyproject.toml`.
-- [ ] Configure Ruff, Black, mypy, Pytest and pytest-asyncio.
-- [ ] Configure frontend Vite, React, TypeScript, ESLint and Prettier.
-- [ ] Configure pre-commit checks.
-- [ ] Configure GitHub Actions CI.
-- [ ] Create pull request template.
-- [ ] Create `main` and `develop` branches.
-- [ ] Configure environment-variable validation.
+- [x] Create backend `pyproject.toml`.
+- [x] Configure Ruff, Black, mypy, Pytest and pytest-asyncio.
+- [x] Configure frontend Vite, React, TypeScript, ESLint and Prettier.
+- [x] Configure pre-commit checks.
+- [x] Configure GitHub Actions CI.
+- [x] Create pull request template.
+- [x] Create `main` and `develop` branches.
+- [x] Configure environment-variable validation. _(Required `DATABASE_URL` and `JWT_SECRET_KEY` in Pydantic settings.)_
 
 ### PR
 
@@ -996,7 +996,7 @@ Update this table as implementation progresses.
 
 | Phase | Module | Branch | PR | Merged |
 |---|---|---|---|---|
-| P0 | Foundation | | | ☐ |
+| P0 | Foundation | feature/infra-foundation | — | ☐ |
 | P1 | Core database | | | ☐ |
 | P2 | Identity and security | | | ☐ |
 | P3 | School and academics | | | ☐ |
