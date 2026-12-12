@@ -1,13 +1,16 @@
 name: CI
 
 on:
+  # Run on every branch push, so no branch is checked too late.
   push:
-    branches: [main, develop]
+    branches: ["**"]
   pull_request:
     branches: [main, develop]
+  workflow_dispatch:
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # A push and its pull request share one group, so only the newest run stays.
+  group: ci-${{ github.head_ref || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -87,6 +90,9 @@ jobs:
 
       - name: Format check (prettier)
         run: npm run format:check
+
+      - name: Type check (tsc)
+        run: npm run typecheck
 
       - name: Build
         run: npm run build
