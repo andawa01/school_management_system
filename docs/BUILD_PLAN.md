@@ -220,24 +220,24 @@ Split into manageable sub-PRs.
 
 ### P2.1 — People and user identity
 
-- [ ] Create `people`.
-- [ ] Create `users`.
-- [ ] Enforce unique person-to-user relationship.
-- [ ] Enforce case-insensitive unique email.
-- [ ] Create `roles`.
-- [ ] Create `permissions`.
-- [ ] Create `user_role_assignments`.
-- [ ] Create `role_permissions`.
-- [ ] Seed the five approved Version 1 roles:
+- [x] Create `people`.
+- [x] Create `users`.
+- [x] Enforce unique person-to-user relationship.
+- [x] Enforce case-insensitive unique email.
+- [x] Create `roles`.
+- [x] Create `permissions`.
+- [x] Create `user_role_assignments`.
+- [x] Create `role_permissions`.
+- [x] Seed the five approved Version 1 roles:
   - SCHOOL_ADMIN
   - HEAD_TEACHER
   - TEACHER
   - ACCOUNTANT
   - RECEPTIONIST
-- [ ] Seed initial permission codes.
-- [ ] Implement administrator-managed user creation and deactivation.
-- [ ] Implement secure one-time initial SCHOOL_ADMIN bootstrap.
-- [ ] Ensure there is no public registration.
+- [x] Seed initial permission codes.
+- [x] Implement administrator-managed user creation and deactivation. _(Command line for now. API endpoints follow in P2.2.)_
+- [x] Implement secure one-time initial SCHOOL_ADMIN bootstrap.
+- [x] Ensure there is no public registration.
 
 ### P2.2 — Authentication and sessions
 
