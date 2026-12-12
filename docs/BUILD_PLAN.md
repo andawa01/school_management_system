@@ -3,7 +3,10 @@
 > **Status:** Build Plan v2.0 — Approved Design  
 > **Companion:** `docs/architecture/architecture.md`  
 > **Purpose:** Single source of truth for what we build, in what order, and how we ship it.  
-> **Last updated:** 7 December 2026
+> **Progress:** P0 and P1 complete. P2.1 complete, P2.2 to P2.4 open.  
+> **Last updated:** 12 December 2026
+
+**How to read the checkboxes:** `[x]` means done and merged into `develop`. `[ ]` means not done. A tick with a note means done with the stated limit.
 
 ---
 
@@ -241,13 +244,13 @@ Split into manageable sub-PRs.
 
 ### P2.2 — Authentication and sessions
 
-- [ ] Implement Argon2id password hashing.
-- [ ] Implement `user_sessions`.
-- [ ] Implement `refresh_tokens`.
+- [x] Implement Argon2id password hashing. _(`app/core/security.py`, via `pwdlib`.)_
+- [x] Implement `user_sessions`. _(Model and migration only. Endpoints open.)_
+- [x] Implement `refresh_tokens`. _(Model and migration only. Endpoints open.)_
 - [ ] Implement login and logout.
 - [ ] Implement access-token cookies.
-- [ ] Implement rotating refresh tokens.
-- [ ] Implement refresh-token reuse detection.
+- [x] Implement rotating refresh tokens. _(Service in `app/services/session_service.py`. No endpoint and no test yet.)_
+- [x] Implement refresh-token reuse detection. _(In the same service. No endpoint and no test yet.)_
 - [ ] Implement server-side session revocation.
 - [ ] Implement `GET /auth/me`.
 - [ ] Implement password-reset tokens.
@@ -994,11 +997,13 @@ Frontend development is integrated with backend phases. Each workflow should be 
 
 Update this table as implementation progresses.
 
+`☑` means complete and merged into `develop`. `◐` means in progress. `☐` means not started.
+
 | Phase | Module | Branch | PR | Merged |
 |---|---|---|---|---|
-| P0 | Foundation | feature/infra-foundation | — | ☐ |
-| P1 | Core database | feature/core-db-setup | — | ☐ |
-| P2 | Identity and security | | | ☐ |
+| P0 | Foundation | feature/infra-foundation | included in #2 | ☑ |
+| P1 | Core database | feature/core-db-setup | #2 | ☑ |
+| P2 | Identity and security | feature/auth-identity | — | ◐ |
 | P3 | School and academics | | | ☐ |
 | P4 | People management | | | ☐ |
 | P5 | Enrollment | | | ☐ |
