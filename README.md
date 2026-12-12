@@ -55,6 +55,24 @@ npm install
 npm run dev
 ```
 
+## Administration commands
+
+There is no public registration. Accounts are created from the command line.
+
+```bash
+cd backend
+python -m app.cli seed
+python -m app.cli bootstrap-admin --email admin@yourschool.ac.ke
+python -m app.cli create-user --email teacher@yourschool.ac.ke --role TEACHER
+python -m app.cli deactivate-user --email teacher@yourschool.ac.ke
+```
+
+Omit `--password` to type the password without echo. Use `--password-stdin` to pipe it.
+
+- `seed` inserts the five roles and their permission codes. It is safe to run more than once.
+- `bootstrap-admin` creates the first SCHOOL_ADMIN account. It works only while no active SCHOOL_ADMIN exists.
+- `create-user` creates one account with one role. The password must have at least 12 characters.
+
 ## Checks
 
 Backend:
