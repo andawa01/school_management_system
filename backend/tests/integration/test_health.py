@@ -1,6 +1,16 @@
 from httpx import AsyncClient
 
 
+async def test_root_returns_api_information(client: AsyncClient) -> None:
+    response = await client.get("/")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "ok"
+    assert body["docs"] == "/docs"
+    assert body["api"] == "/api/v1"
+
+
 async def test_liveness_returns_ok(client: AsyncClient) -> None:
     response = await client.get("/health")
 

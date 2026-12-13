@@ -51,6 +51,20 @@ def create_app() -> FastAPI:
     register_exception_handlers(application)
     application.include_router(api_router, prefix=settings.API_V1_PREFIX)
 
+    @application.get("/", tags=["meta"])
+    async def root() -> dict[str, str]:
+        """Basic information about the API, for a quick check in a browser."""
+
+        return {
+            "status": "ok",
+            "application": settings.APP_NAME,
+            "environment": settings.APP_ENV,
+            "docs": "/docs",
+            "openapi": "/openapi.json",
+            "health": "/health",
+            "api": settings.API_V1_PREFIX,
+        }
+
     @application.get("/health", tags=["health"])
     async def liveness() -> dict[str, str]:
         """Report that the process is running. Does not touch the database."""
