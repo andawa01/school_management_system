@@ -1223,6 +1223,14 @@ School identity, currency and timezone belong in `school_settings`. Operational 
 
 Do not store application secrets in either table. Academic periods and academic structure remain relational records, not generic JSON configuration.
 
+Implementation notes:
+
+- `school_settings` has a `singleton` boolean that is always true, with a unique constraint. The database rejects a second row.
+- The profile API checks the currency code (three letters) and the timezone (`zoneinfo`), and normalizes the email address.
+- `system_settings` accepts only keys from a fixed list in `app/services/settings_service.py`. Each key has a default and a type. An unknown key is a `400`, so a secret cannot be stored by accident.
+- A `DELETE` on a system setting removes the stored value, and the default applies again.
+- Profile and setting changes write an audit event with the old and new values.
+
 ## 5.17 Backups and operational tracking
 
 ### `backup_records`
