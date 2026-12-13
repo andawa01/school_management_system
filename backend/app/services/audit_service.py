@@ -43,6 +43,8 @@ ENTITY_CLASS_SECTION = "class_section"
 ENTITY_SUBJECT = "subject"
 ENTITY_ROOM = "room"
 ENTITY_STUDENT = "student"
+ENTITY_GUARDIAN = "guardian"
+ENTITY_STUDENT_GUARDIAN = "student_guardian"
 
 
 def structure_action(entity_type: str, verb: str) -> str:

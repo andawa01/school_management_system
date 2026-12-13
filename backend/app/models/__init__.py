@@ -20,7 +20,12 @@ from app.models.identity import (
 )
 
 # Import people models.
-from app.models.people import AdmissionNumberCounter, Student
+from app.models.people import (
+    AdmissionNumberCounter,
+    Guardian,
+    Student,
+    StudentGuardian,
+)
 
 # Import security models.
 from app.models.security import (
@@ -60,5 +65,7 @@ __all__ = [
     "Subject",
     "Room",
     "Student",
+    "Guardian",
+    "StudentGuardian",
     "AdmissionNumberCounter",
 ]

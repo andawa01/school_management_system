@@ -5,6 +5,7 @@ from app.api.v1 import (
     academic_years,
     audit_logs,
     auth,
+    guardians,
     health,
     mfa,
     password_reset,
@@ -27,3 +28,5 @@ api_router.include_router(academic_catalog.class_sections_router)
 api_router.include_router(academic_catalog.subjects_router)
 api_router.include_router(academic_catalog.rooms_router)
 api_router.include_router(students.router)
+api_router.include_router(guardians.guardians_router)
+api_router.include_router(guardians.links_router)
