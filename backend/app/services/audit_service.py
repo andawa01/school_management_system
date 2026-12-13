@@ -36,6 +36,18 @@ ENTITY_USER = "user"
 ENTITY_SESSION = "user_session"
 ENTITY_SCHOOL_SETTINGS = "school_settings"
 ENTITY_SYSTEM_SETTING = "system_setting"
+ENTITY_ACADEMIC_YEAR = "academic_year"
+ENTITY_ACADEMIC_TERM = "academic_term"
+ENTITY_GRADE_LEVEL = "grade_level"
+ENTITY_CLASS_SECTION = "class_section"
+ENTITY_SUBJECT = "subject"
+ENTITY_ROOM = "room"
+
+
+def structure_action(entity_type: str, verb: str) -> str:
+    """Build a stable action name, such as academic_year.created."""
+
+    return f"{entity_type}.{verb}"
 
 
 def _json_data(value: dict[str, Any] | None) -> dict[str, Any] | None:
@@ -80,3 +92,30 @@ async def record_event(
     await db.flush()
 
     return entry
+
+
+async def record_structure_change(
+    db: AsyncSession,
+    *,
+    actor: User,
+    ip_address: str | None,
+    user_agent: str | None,
+    entity_type: str,
+    verb: str,
+    entity_id: uuid.UUID,
+    before: dict[str, Any] | None = None,
+    after: dict[str, Any] | None = None,
+) -> AuditLog:
+    """Record a create, update or delete of an academic record."""
+
+    return await record_event(
+        db,
+        action=structure_action(entity_type, verb),
+        entity_type=entity_type,
+        entity_id=entity_id,
+        actor=actor,
+        ip_address=ip_address,
+        user_agent=user_agent,
+        before=before,
+        after=after,
+    )

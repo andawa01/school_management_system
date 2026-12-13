@@ -3,7 +3,7 @@
 > **Status:** Build Plan v2.0 — Approved Design  
 > **Companion:** `docs/architecture/architecture.md`  
 > **Purpose:** Single source of truth for what we build, in what order, and how we ship it.  
-> **Progress:** P0 and P1 complete. P2 complete. P3.1 in review, P3.2 to P3.3 open.  
+> **Progress:** P0 and P1 complete. P2 complete. P3.1 merged, P3.2 merged, P3.3 open.  
 > **Last updated:** 13 December 2026
 
 **How to read the checkboxes:** `[x]` means done and merged into `develop`. `[ ]` means not done. A tick with a note means done with the stated limit.
@@ -315,18 +315,18 @@ feat(audit): add append-only audit logging
 
 ### P3.2 — Academic structure
 
-- [ ] Create `academic_years`.
-- [ ] Enforce at most one current academic year.
-- [ ] Create `academic_terms`.
-- [ ] Enforce term/year relationships.
-- [ ] Enforce valid and non-overlapping term dates.
-- [ ] Create `grade_levels`.
-- [ ] Create reusable `class_sections`.
-- [ ] Do not add academic-year ownership to class sections.
-- [ ] Do not add class-teacher or room fields to class sections.
-- [ ] Create `subjects`.
-- [ ] Create `rooms`.
-- [ ] Implement authorized CRUD operations.
+- [x] Create `academic_years`.
+- [x] Enforce at most one current academic year. _(Unique index on `is_current`.)_
+- [x] Create `academic_terms`.
+- [x] Enforce term/year relationships. _(FK to `academic_years`; unique `(academic_year_id, term_number)`.)_
+- [x] Enforce valid and non-overlapping term dates.
+- [x] Create `grade_levels`.
+- [x] Create reusable `class_sections`.
+- [x] Do not add academic-year ownership to class sections.
+- [x] Do not add class-teacher or room fields to class sections.
+- [x] Create `subjects`.
+- [x] Create `rooms`.
+- [x] Implement authorized CRUD operations. _(Needs `settings.manage`.)_
 
 ### P3.3 — Academic configuration tests
 
@@ -1006,7 +1006,9 @@ Update this table as implementation progresses.
 | P2 | Identity and security | feature/auth-identity | #4, #5 | ◐ |
 | P2.3 | MFA and password reset | feature/mfa-password-reset | #6 | ☑ |
 | P2.4 | Audit log | feature/audit-log | #7 | ☑ |
-| P3.1 | School settings | feature/school-settings | — | ◐ |
+| P3.1 | School settings | feature/school-settings | — | ☑ |
+| P3.2 | Academic structure | feature/academic-structure | merged | ☑ |
+| P3.3 | Academic configuration tests | | | ☐ |
 | P3 | School and academics | feature/academics | — | ◐ |
 | P4 | People management | | | ☐ |
 | P5 | Enrollment | | | ☐ |

@@ -1,6 +1,8 @@
 from fastapi import APIRouter
 
 from app.api.v1 import (
+    academic_catalog,
+    academic_years,
     audit_logs,
     auth,
     health,
@@ -18,3 +20,8 @@ api_router.include_router(password_reset.router)
 api_router.include_router(users.router)
 api_router.include_router(audit_logs.router)
 api_router.include_router(settings.router)
+api_router.include_router(academic_years.router)
+api_router.include_router(academic_catalog.grade_levels_router)
+api_router.include_router(academic_catalog.class_sections_router)
+api_router.include_router(academic_catalog.subjects_router)
+api_router.include_router(academic_catalog.rooms_router)

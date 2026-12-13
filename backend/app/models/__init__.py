@@ -1,3 +1,12 @@
+# Import academic models.
+from app.models.academics import (
+    AcademicTerm,
+    AcademicYear,
+    ClassSection,
+    GradeLevel,
+    Room,
+    Subject,
+)
 from app.models.base import Base
 
 # Import identity models.
@@ -41,4 +50,10 @@ __all__ = [
     "AuditLog",
     "SchoolSettings",
     "SystemSetting",
+    "AcademicYear",
+    "AcademicTerm",
+    "GradeLevel",
+    "ClassSection",
+    "Subject",
+    "Room",
 ]
