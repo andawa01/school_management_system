@@ -10,6 +10,7 @@ from app.api.v1 import (
     mfa,
     password_reset,
     settings,
+    staff,
     students,
     users,
 )
@@ -30,3 +31,5 @@ api_router.include_router(academic_catalog.rooms_router)
 api_router.include_router(students.router)
 api_router.include_router(guardians.guardians_router)
 api_router.include_router(guardians.links_router)
+api_router.include_router(staff.departments_router)
+api_router.include_router(staff.staff_router)

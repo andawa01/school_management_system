@@ -22,7 +22,9 @@ from app.models.identity import (
 # Import people models.
 from app.models.people import (
     AdmissionNumberCounter,
+    Department,
     Guardian,
+    Staff,
     Student,
     StudentGuardian,
 )
@@ -68,4 +70,6 @@ __all__ = [
     "Guardian",
     "StudentGuardian",
     "AdmissionNumberCounter",
+    "Department",
+    "Staff",
 ]

@@ -3,7 +3,7 @@
 > **Status:** Build Plan v2.0 — Approved Design  
 > **Companion:** `docs/architecture/architecture.md`  
 > **Purpose:** Single source of truth for what we build, in what order, and how we ship it.  
-> **Progress:** P0 and P1 complete. P2 complete. P3 complete. P4.1 merged, P4.2 in review.  
+> **Progress:** P0 and P1 complete. P2 complete. P3 complete. P4.1 and P4.2 merged, P4.3 in review.  
 > **Last updated:** 13 December 2026
 
 **How to read the checkboxes:** `[x]` means done and merged into `develop`. `[ ]` means not done. A tick with a note means done with the stated limit.
@@ -380,14 +380,14 @@ SCHOOL_ADMIN can configure a complete academic year, its terms, grades, reusable
 
 ### P4.3 — Staff
 
-- [ ] Create `departments`.
-- [ ] Create `staff`.
-- [ ] Link staff to `people`.
-- [ ] Enforce unique employee numbers.
-- [ ] Implement staff CRUD.
-- [ ] Implement employment status management.
-- [ ] Keep staff login accounts separate from staff records.
-- [ ] Restrict user-account creation to authorized administrators.
+- [x] Create `departments`.
+- [x] Create `staff`.
+- [x] Link staff to `people`. _(Unique `person_id` FK.)_
+- [x] Enforce unique employee numbers. _(Case-insensitive.)_
+- [x] Implement staff CRUD. _(List, create, read, update.)_
+- [x] Implement employment status management. _(Update employment status.)_
+- [x] Keep staff login accounts separate from staff records. _(Staff has no user link.)_
+- [x] Restrict user-account creation to authorized administrators. _(Already via `users.manage`.)_
 
 ### P4.4 — Documents
 
@@ -1011,7 +1011,8 @@ Update this table as implementation progresses.
 | P3.3 | Academic configuration tests | feature/academic-config-tests | — | ◐ |
 | P3 | School and academics | feature/academics | — | ☑ |
 | P4.1 | Students | feature/students | merged | ☑ |
-| P4.2 | Guardians | feature/guardians | — | ◐ |
+| P4.2 | Guardians | feature/guardians | merged | ☑ |
+| P4.3 | Staff | feature/staff | — | ◐ |
 | P4 | People management | | | ◐ |
 | P5 | Enrollment | | | ☐ |
 | P6 | Timetable | | | ☐ |
