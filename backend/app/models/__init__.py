@@ -9,6 +9,9 @@ from app.models.academics import (
 )
 from app.models.base import Base
 
+# Import document models.
+from app.models.documents import StaffDocument, StoredFile, StudentDocument
+
 # Import identity models.
 from app.models.identity import (
     Permission,
@@ -72,4 +75,7 @@ __all__ = [
     "AdmissionNumberCounter",
     "Department",
     "Staff",
+    "StoredFile",
+    "StudentDocument",
+    "StaffDocument",
 ]

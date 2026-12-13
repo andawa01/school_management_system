@@ -3,7 +3,7 @@
 > **Status:** Build Plan v2.0 — Approved Design  
 > **Companion:** `docs/architecture/architecture.md`  
 > **Purpose:** Single source of truth for what we build, in what order, and how we ship it.  
-> **Progress:** P0 and P1 complete. P2 complete. P3 complete. P4.1 and P4.2 merged, P4.3 in review.  
+> **Progress:** P0 and P1 complete. P2 complete. P3 complete. P4.1 to P4.3 merged, P4.4 in review.  
 > **Last updated:** 13 December 2026
 
 **How to read the checkboxes:** `[x]` means done and merged into `develop`. `[ ]` means not done. A tick with a note means done with the stated limit.
@@ -391,14 +391,14 @@ SCHOOL_ADMIN can configure a complete academic year, its terms, grades, reusable
 
 ### P4.4 — Documents
 
-- [ ] Create `stored_files`.
-- [ ] Configure private object storage.
-- [ ] Implement upload authorization.
-- [ ] Implement file type and size validation.
-- [ ] Create `student_documents`.
-- [ ] Create `staff_documents`.
-- [ ] Implement authorized downloads.
-- [ ] Prevent deletion of referenced files.
+- [x] Create `stored_files`.
+- [x] Configure private object storage. _(S3-compatible via boto3; in-memory for dev and tests.)_
+- [x] Implement upload authorization.
+- [x] Implement file type and size validation.
+- [x] Create `student_documents`.
+- [x] Create `staff_documents`.
+- [x] Implement authorized downloads.
+- [x] Prevent deletion of referenced files. _(Only removes the object when no links remain.)_
 
 ### PRs
 
@@ -1012,7 +1012,8 @@ Update this table as implementation progresses.
 | P3 | School and academics | feature/academics | — | ☑ |
 | P4.1 | Students | feature/students | merged | ☑ |
 | P4.2 | Guardians | feature/guardians | merged | ☑ |
-| P4.3 | Staff | feature/staff | — | ◐ |
+| P4.3 | Staff | feature/staff | merged | ☑ |
+| P4.4 | Documents | feature/documents | — | ◐ |
 | P4 | People management | | | ◐ |
 | P5 | Enrollment | | | ☐ |
 | P6 | Timetable | | | ☐ |
