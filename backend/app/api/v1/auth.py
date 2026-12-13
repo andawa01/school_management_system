@@ -17,6 +17,7 @@ from app.models.identity import User
 from app.models.security import UserSession
 from app.schemas.auth import (
     LoginRequest,
+    LoginResponse,
     MessageResponse,
     SessionResponse,
     UserResponse,
@@ -38,14 +39,14 @@ async def build_user_response(db: AsyncSession, user: User) -> UserResponse:
     )
 
 
-@router.post("/login", response_model=UserResponse)
+@router.post("/login", response_model=LoginResponse)
 async def login(
     payload: LoginRequest,
     request: Request,
     response: Response,
     db: Annotated[AsyncSession, Depends(get_db)],
-) -> UserResponse:
-    """Check credentials, open a session and set the auth cookies."""
+) -> LoginResponse:
+    """Check the password. Then continue with MFA, or open a session."""
 
     result = await auth_service.login(
         db,
@@ -57,14 +58,23 @@ async def login(
 
     await db.commit()
 
+    if result.status != "authenticated":
+        return LoginResponse(
+            status=result.status,
+            challenge_token=result.challenge_token,
+        )
+
     set_auth_cookies(
         response,
-        access_token=result.access_token,
-        refresh_token=result.refresh_token,
-        csrf_token=result.csrf_token,
+        access_token=result.access_token or "",
+        refresh_token=result.refresh_token or "",
+        csrf_token=result.csrf_token or "",
     )
 
-    return await build_user_response(db, result.user)
+    return LoginResponse(
+        status="authenticated",
+        user=await build_user_response(db, result.user),
+    )
 
 
 @router.post("/refresh", response_model=MessageResponse)

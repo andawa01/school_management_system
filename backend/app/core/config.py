@@ -38,12 +38,28 @@ class Settings(BaseSettings):
     LOGIN_MAX_FAILED_ATTEMPTS: int = 5
     LOGIN_FAILURE_WINDOW_MINUTES: int = 15
 
+    # Multi-factor authentication
+    # Fernet key for the encrypted TOTP secrets. Keep it secret.
+    MFA_SECRET_ENCRYPTION_KEY: str
+    MFA_ISSUER: str = "School Management System"
+    MFA_CHALLENGE_EXPIRE_MINUTES: int = 5
+    MFA_RECOVERY_CODE_COUNT: int = 10
+    MFA_REQUIRED_ROLES: str = "SCHOOL_ADMIN"
+
+    # Password reset
+    PASSWORD_RESET_TOKEN_EXPIRE_MINUTES: int = 30
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
         case_sensitive=False,
         extra="ignore",
     )
+
+    @property
+    def mfa_required_role_list(self) -> list[str]:
+        roles = self.MFA_REQUIRED_ROLES.split(",")
+        return [role.strip() for role in roles if role.strip()]
 
     @property
     def cors_origin_list(self) -> list[str]:
