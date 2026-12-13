@@ -19,6 +19,9 @@ from app.models.identity import (
     UserRoleAssignment,
 )
 
+# Import people models.
+from app.models.people import AdmissionNumberCounter, Student
+
 # Import security models.
 from app.models.security import (
     AuditLog,
@@ -56,4 +59,6 @@ __all__ = [
     "ClassSection",
     "Subject",
     "Room",
+    "Student",
+    "AdmissionNumberCounter",
 ]

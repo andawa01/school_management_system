@@ -42,6 +42,7 @@ ENTITY_GRADE_LEVEL = "grade_level"
 ENTITY_CLASS_SECTION = "class_section"
 ENTITY_SUBJECT = "subject"
 ENTITY_ROOM = "room"
+ENTITY_STUDENT = "student"
 
 
 def structure_action(entity_type: str, verb: str) -> str:

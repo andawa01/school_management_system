@@ -3,7 +3,7 @@
 > **Status:** Build Plan v2.0 — Approved Design  
 > **Companion:** `docs/architecture/architecture.md`  
 > **Purpose:** Single source of truth for what we build, in what order, and how we ship it.  
-> **Progress:** P0 and P1 complete. P2 complete. P3 complete.  
+> **Progress:** P0 and P1 complete. P2 complete. P3 complete. P4.1 in review.  
 > **Last updated:** 13 December 2026
 
 **How to read the checkboxes:** `[x]` means done and merged into `develop`. `[ ]` means not done. A tick with a note means done with the stated limit.
@@ -356,15 +356,15 @@ SCHOOL_ADMIN can configure a complete academic year, its terms, grades, reusable
 
 ### P4.1 — Students
 
-- [ ] Create `students`.
-- [ ] Link students to `people`.
-- [ ] Implement student CRUD.
-- [ ] Implement admission-number generation.
-- [ ] Support configurable admission-number format.
-- [ ] Support manual legacy admission numbers.
-- [ ] Enforce uniqueness and never recycle admission numbers.
-- [ ] Implement admission validation.
-- [ ] Implement authorized student archival.
+- [x] Create `students`.
+- [x] Link students to `people`. _(Unique `person_id` FK.)_
+- [x] Implement student CRUD. _(List, create, read, update, archive.)_
+- [x] Implement admission-number generation. _(Atomic counter per year.)_
+- [x] Support configurable admission-number format. _(Uses `admission_number_format`.)_
+- [x] Support manual legacy admission numbers.
+- [x] Enforce uniqueness and never recycle admission numbers.
+- [x] Implement admission validation. _(Date of birth before admission, unique numbers.)_
+- [x] Implement authorized student archival. _(Needs `students.archive`; keeps the record.)_
 
 ### P4.2 — Guardians
 
@@ -1010,7 +1010,8 @@ Update this table as implementation progresses.
 | P3.2 | Academic structure | feature/academic-structure | merged | ☑ |
 | P3.3 | Academic configuration tests | feature/academic-config-tests | — | ◐ |
 | P3 | School and academics | feature/academics | — | ☑ |
-| P4 | People management | | | ☐ |
+| P4.1 | Students | feature/students | — | ◐ |
+| P4 | People management | | | ◐ |
 | P5 | Enrollment | | | ☐ |
 | P6 | Timetable | | | ☐ |
 | P7 | Attendance | | | ☐ |
