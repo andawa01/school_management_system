@@ -38,6 +38,7 @@ services:
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-school_app}:${POSTGRES_PASSWORD:-school_app}@postgres:5432/${POSTGRES_DB:-school_management}
       REDIS_URL: redis://redis:6379/0
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:?JWT_SECRET_KEY is required}
+      MFA_SECRET_ENCRYPTION_KEY: ${MFA_SECRET_ENCRYPTION_KEY:?MFA_SECRET_ENCRYPTION_KEY is required}
       APP_ENV: ${APP_ENV:-development}
       DEBUG: ${DEBUG:-true}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
@@ -64,6 +65,7 @@ services:
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-school_app}:${POSTGRES_PASSWORD:-school_app}@postgres:5432/${POSTGRES_DB:-school_management}
       REDIS_URL: redis://redis:6379/0
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:?JWT_SECRET_KEY is required}
+      MFA_SECRET_ENCRYPTION_KEY: ${MFA_SECRET_ENCRYPTION_KEY:?MFA_SECRET_ENCRYPTION_KEY is required}
     volumes:
       - ./backend:/app
     depends_on:

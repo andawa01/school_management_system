@@ -40,6 +40,8 @@ jobs:
       DATABASE_URL: postgresql+asyncpg://school_app:school_app@localhost:5432/school_management
       TEST_DATABASE_URL: postgresql+asyncpg://school_app:school_app@localhost:5432/school_management_test
       JWT_SECRET_KEY: ci-only-secret-not-for-production
+      # Fixed test key. Never use this outside CI.
+      MFA_SECRET_ENCRYPTION_KEY: 4ewxAZMiCp7F1URJCgV_AXx4fkijPnQf00i915jhp7w=
       APP_ENV: test
 
     steps:

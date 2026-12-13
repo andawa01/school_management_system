@@ -3,8 +3,8 @@
 > **Status:** Build Plan v2.0 — Approved Design  
 > **Companion:** `docs/architecture/architecture.md`  
 > **Purpose:** Single source of truth for what we build, in what order, and how we ship it.  
-> **Progress:** P0 and P1 complete. P2.1 complete, P2.2 to P2.4 open.  
-> **Last updated:** 12 December 2026
+> **Progress:** P0 and P1 complete. P2.1 and P2.2 complete. P2.3 in review, P2.4 open.  
+> **Last updated:** 13 December 2026
 
 **How to read the checkboxes:** `[x]` means done and merged into `develop`. `[ ]` means not done. A tick with a note means done with the stated limit.
 
@@ -253,7 +253,7 @@ Split into manageable sub-PRs.
 - [x] Implement refresh-token reuse detection. _(Reuse revokes the session. Tested.)_
 - [x] Implement server-side session revocation. _(`GET /auth/sessions`, `DELETE /auth/sessions/{id}`.)_
 - [x] Implement `GET /auth/me`.
-- [ ] Implement password-reset tokens.
+- [x] Implement password-reset tokens. _(`POST /auth/password-reset/request` and `/confirm`. Hashed, single-use, 30 minute expiry. Mail delivery is not built yet, so the link is logged in development.)_
 - [x] Implement login attempt tracking. _(`login_attempts` table.)_
 - [ ] Implement rate limiting. _(Login throttling after repeated failures is in place. General Redis rate limiting is still open.)_
 - [x] Implement CSRF protection. _(Double-submit cookie, required on unsafe requests.)_
@@ -263,12 +263,12 @@ Split into manageable sub-PRs.
 
 ### P2.3 — MFA
 
-- [ ] Implement `user_mfa_methods`.
-- [ ] Implement encrypted TOTP secret storage.
-- [ ] Implement `mfa_recovery_codes`.
-- [ ] Implement hashed, single-use recovery codes.
-- [ ] Enforce MFA for SCHOOL_ADMIN.
-- [ ] Support MFA enrollment for other staff.
+- [x] Implement `user_mfa_methods`.
+- [x] Implement encrypted TOTP secret storage. _(Fernet key in `MFA_SECRET_ENCRYPTION_KEY`. TOTP is implemented in `app/core/mfa.py`.)_
+- [x] Implement `mfa_recovery_codes`.
+- [x] Implement hashed, single-use recovery codes. _(10 codes per enrollment, SHA-256 hashes, single use.)_
+- [x] Enforce MFA for SCHOOL_ADMIN. _(Login returns `mfa_enrollment_required` until TOTP is set up. Role list in `MFA_REQUIRED_ROLES`.)_
+- [x] Support MFA enrollment for other staff. _(Signed-in staff can enable or replace TOTP. Replacing needs the current password.)_
 
 ### P2.4 — Audit
 
@@ -1003,7 +1003,8 @@ Update this table as implementation progresses.
 |---|---|---|---|---|
 | P0 | Foundation | feature/infra-foundation | included in #2 | ☑ |
 | P1 | Core database | feature/core-db-setup | #2 | ☑ |
-| P2 | Identity and security | feature/auth-identity | — | ◐ |
+| P2 | Identity and security | feature/auth-identity | #4, #5 | ◐ |
+| P2.3 | MFA and password reset | feature/mfa-password-reset | — | ◐ |
 | P3 | School and academics | | | ☐ |
 | P4 | People management | | | ☐ |
 | P5 | Enrollment | | | ☐ |

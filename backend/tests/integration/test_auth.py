@@ -1,10 +1,11 @@
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core import mfa as mfa_core
 from app.core.config import settings
 from app.db.seed import seed_identity
 from app.models.identity import User
-from app.services import identity_service
+from app.services import identity_service, mfa_service
 
 PASSWORD = "correct-horse-battery"
 EMAIL = "teacher@example.com"
@@ -28,17 +29,50 @@ async def create_account(
     return user
 
 
+async def enroll_mfa(db_session: AsyncSession, user: User) -> str:
+    """Enable TOTP for a user and return the shared secret."""
+
+    enrollment = await mfa_service.start_enrollment(db_session, user)
+    code = mfa_core.current_totp(enrollment.secret)
+    await mfa_service.confirm_enrollment(db_session, user, code)
+    await db_session.commit()
+
+    return enrollment.secret
+
+
 async def login(
     client: AsyncClient,
     *,
     email: str = EMAIL,
     password: str = PASSWORD,
-) -> None:
+) -> dict:
     response = await client.post(
         "/api/v1/auth/login",
         json={"email": email, "password": password},
     )
     assert response.status_code == 200, response.text
+    return response.json()
+
+
+async def login_with_mfa(
+    client: AsyncClient,
+    *,
+    email: str = EMAIL,
+    secret: str,
+    password: str = PASSWORD,
+) -> None:
+    body = await login(client, email=email, password=password)
+    assert body["status"] == "mfa_required"
+
+    response = await client.post(
+        "/api/v1/auth/mfa/verify",
+        json={
+            "challenge_token": body["challenge_token"],
+            "code": mfa_core.current_totp(secret),
+        },
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["status"] == "authenticated"
 
 
 def csrf_headers(client: AsyncClient) -> dict[str, str]:
@@ -58,9 +92,10 @@ async def test_login_sets_cookies_and_me_works(
 
     assert response.status_code == 200
     body = response.json()
-    assert body["email"] == EMAIL
-    assert body["roles"] == ["TEACHER"]
-    assert "students.read" in body["permissions"]
+    assert body["status"] == "authenticated"
+    assert body["user"]["email"] == EMAIL
+    assert body["user"]["roles"] == ["TEACHER"]
+    assert "students.read" in body["user"]["permissions"]
 
     assert settings.ACCESS_TOKEN_COOKIE_NAME in client.cookies
     assert settings.REFRESH_TOKEN_COOKIE_NAME in client.cookies
@@ -204,8 +239,13 @@ async def test_deactivate_revokes_the_sessions(
     client: AsyncClient,
     db_session: AsyncSession,
 ) -> None:
-    await create_account(db_session, email="admin@example.com", role="SCHOOL_ADMIN")
-    await login(client, email="admin@example.com")
+    admin = await create_account(
+        db_session,
+        email="admin@example.com",
+        role="SCHOOL_ADMIN",
+    )
+    secret = await enroll_mfa(db_session, admin)
+    await login_with_mfa(client, email="admin@example.com", secret=secret)
 
     teacher = await identity_service.create_user(
         db_session,

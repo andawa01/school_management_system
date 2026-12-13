@@ -3,6 +3,7 @@
 import secrets
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from typing import Literal
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -10,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
 from app.core.exceptions import TooManyRequestsError, UnauthorizedError
 from app.core.security import verify_password
-from app.core.tokens import create_access_token
+from app.core.tokens import create_access_token, create_mfa_challenge_token
 from app.models.identity import (
     Permission,
     Role,
@@ -19,16 +20,20 @@ from app.models.identity import (
     UserRoleAssignment,
 )
 from app.models.security import LoginAttempt, UserSession
-from app.services import identity_service, session_service
+from app.services import identity_service, mfa_service, session_service
+
+LoginStatus = Literal["authenticated", "mfa_required", "mfa_enrollment_required"]
 
 
 @dataclass
 class LoginResult:
+    status: LoginStatus
     user: User
-    user_session: UserSession
-    access_token: str
-    refresh_token: str
-    csrf_token: str
+    user_session: UserSession | None = None
+    access_token: str | None = None
+    refresh_token: str | None = None
+    csrf_token: str | None = None
+    challenge_token: str | None = None
 
 
 async def record_login_attempt(
@@ -109,6 +114,45 @@ async def login(
         successful=True,
     )
 
+    if await mfa_service.has_enabled_mfa(db, user.id):
+        return LoginResult(
+            status="mfa_required",
+            user=user,
+            challenge_token=create_mfa_challenge_token(
+                str(user.id),
+                mfa_service.CHALLENGE_PURPOSE_MFA,
+            ),
+        )
+
+    roles, _ = await user_roles_and_permissions(db, user.id)
+
+    if any(role in settings.mfa_required_role_list for role in roles):
+        return LoginResult(
+            status="mfa_enrollment_required",
+            user=user,
+            challenge_token=create_mfa_challenge_token(
+                str(user.id),
+                mfa_service.CHALLENGE_PURPOSE_ENROLLMENT,
+            ),
+        )
+
+    return await complete_login(
+        db,
+        user,
+        ip_address=ip_address,
+        user_agent=user_agent,
+    )
+
+
+async def complete_login(
+    db: AsyncSession,
+    user: User,
+    *,
+    ip_address: str | None,
+    user_agent: str | None,
+) -> LoginResult:
+    """Open a session after every authentication step has passed."""
+
     user_session, refresh_token = (
         await session_service.create_session_with_refresh_token(
             db,
@@ -121,6 +165,7 @@ async def login(
     user.last_login_at = datetime.now(UTC)
 
     return LoginResult(
+        status="authenticated",
         user=user,
         user_session=user_session,
         access_token=create_access_token(str(user.id), str(user_session.id)),

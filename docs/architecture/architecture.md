@@ -1349,6 +1349,22 @@ Refresh token rotation revokes the previous token. Reuse detection revokes the a
 
 Logout, password reset, account deactivation and administrator revocation must support server-side session invalidation.
 
+### Login with MFA
+
+1. The client sends the email and the password.
+2. The server checks the password and the login throttle.
+3. Without MFA the server opens the session and sets the cookies.
+4. With MFA enabled the server opens no session. It returns a short-lived challenge token (5 minutes) and the status `mfa_required`.
+5. The client sends the challenge token and one TOTP code, or one recovery code, to `/api/v1/auth/mfa/verify`. Only then are the cookies set.
+
+A SCHOOL_ADMIN without MFA gets `mfa_enrollment_required` with an enrollment challenge. The client calls `/api/v1/auth/mfa/totp/start`, then `/api/v1/auth/mfa/totp/confirm` with one valid code. The confirm call returns the recovery codes once and sets the cookies.
+
+TOTP secrets are stored encrypted with `MFA_SECRET_ENCRYPTION_KEY`. Recovery codes are stored as SHA-256 hashes and work once.
+
+### Password reset
+
+The request endpoint answers `202` for every email, so it does not reveal which accounts exist. A real account gets a random token, stored as a SHA-256 hash with a 30 minute expiry. A new request cancels the older unused tokens. The confirm endpoint needs the new password, ends every session of the user and marks the token used.
+
 ## 7.3 Security controls
 
 - Argon2id password hashing only.

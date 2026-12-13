@@ -16,7 +16,15 @@ from app.core.config import settings
 from app.core.exceptions import PROBLEM_JSON
 
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
-EXEMPT_PATHS = {f"{settings.API_V1_PREFIX}/auth/login"}
+
+# These endpoints do not depend on an auth cookie. The login and MFA
+# challenge endpoints carry their proof in the request body. Password
+# reset is open to users without a session.
+EXEMPT_PATHS = {
+    f"{settings.API_V1_PREFIX}/auth/login",
+    f"{settings.API_V1_PREFIX}/auth/mfa/verify",
+}
+EXEMPT_PREFIXES = (f"{settings.API_V1_PREFIX}/auth/password-reset/",)
 
 
 class CSRFMiddleware(BaseHTTPMiddleware):
@@ -54,7 +62,12 @@ class CSRFMiddleware(BaseHTTPMiddleware):
         if request.method in SAFE_METHODS:
             return False
 
-        if request.url.path in EXEMPT_PATHS:
+        path = request.url.path
+
+        if path in EXEMPT_PATHS:
+            return False
+
+        if path.startswith(EXEMPT_PREFIXES):
             return False
 
         has_auth_cookie = (

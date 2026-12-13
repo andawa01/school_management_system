@@ -20,7 +20,7 @@ Read `docs/BUILD_PLAN.md` for the phase order, and `docs/architecture/architectu
 ## Run with Docker Compose
 
 ```bash
-cp .env.example .env      # then set JWT_SECRET_KEY and POSTGRES_PASSWORD
+cp .env.example .env      # then set JWT_SECRET_KEY, MFA_SECRET_ENCRYPTION_KEY and POSTGRES_PASSWORD
 docker compose up --build
 ```
 
@@ -42,7 +42,7 @@ cd backend
 python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements-dev.txt
-cp .env.example .env      # set DATABASE_URL and JWT_SECRET_KEY
+cp .env.example .env      # set DATABASE_URL, JWT_SECRET_KEY and MFA_SECRET_ENCRYPTION_KEY
 alembic upgrade head
 uvicorn app.main:app --reload
 ```
@@ -59,7 +59,14 @@ npm run dev
 
 | Method | Path | What it does |
 |---|---|---|
-| POST | `/api/v1/auth/login` | Check credentials, open a session, set the cookies |
+| POST | `/api/v1/auth/login` | Check the password. Open a session, or return an MFA challenge |
+| POST | `/api/v1/auth/mfa/verify` | Send the challenge token and a TOTP or recovery code |
+| POST | `/api/v1/auth/mfa/totp/start` | Start TOTP enrollment. Returns the secret and the otpauth URI |
+| POST | `/api/v1/auth/mfa/totp/confirm` | Enable TOTP with one code. Returns the recovery codes once |
+| GET | `/api/v1/auth/mfa` | Reports whether MFA is enabled for the signed-in user |
+| POST | `/api/v1/auth/mfa/disable` | Remove MFA. Needs the password and one code |
+| POST | `/api/v1/auth/password-reset/request` | Ask for a reset token. Always answers `202` |
+| POST | `/api/v1/auth/password-reset/confirm` | Set a new password with the token |
 | POST | `/api/v1/auth/refresh` | Rotate the refresh token and issue a new access token |
 | POST | `/api/v1/auth/logout` | Revoke the session and clear the cookies |
 | GET | `/api/v1/auth/me` | The signed-in user, with roles and permissions |
@@ -70,6 +77,10 @@ npm run dev
 | DELETE | `/api/v1/users/{id}/sessions` | Revoke all sessions of a user. Needs `users.manage` |
 
 Tokens travel in HttpOnly cookies. The login response also sets a readable `csrf_token` cookie. Every unsafe request (POST, PUT, PATCH, DELETE) must send that value back in the `X-CSRF-Token` header.
+
+SCHOOL_ADMIN accounts must use TOTP. Their first login returns `mfa_enrollment_required` with a challenge token. The client then calls `totp/start` and `totp/confirm`. Other staff can enable MFA in the same way while signed in.
+
+There is no mail service yet. In development the password reset token is written to the backend log with the `password_reset_token_created` message.
 
 ## Administration commands
 

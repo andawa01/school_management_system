@@ -11,7 +11,14 @@ from app.models.identity import (
 )
 
 # Import security models.
-from app.models.security import LoginAttempt, RefreshToken, UserSession
+from app.models.security import (
+    LoginAttempt,
+    MfaRecoveryCode,
+    PasswordResetToken,
+    RefreshToken,
+    UserMfaMethod,
+    UserSession,
+)
 
 __all__ = [
     "Base",
@@ -24,4 +31,7 @@ __all__ = [
     "UserSession",
     "RefreshToken",
     "LoginAttempt",
+    "UserMfaMethod",
+    "MfaRecoveryCode",
+    "PasswordResetToken",
 ]
