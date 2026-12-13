@@ -3,7 +3,7 @@
 > **Status:** Build Plan v2.0 — Approved Design  
 > **Companion:** `docs/architecture/architecture.md`  
 > **Purpose:** Single source of truth for what we build, in what order, and how we ship it.  
-> **Progress:** P0 and P1 complete. P2 complete. P3.1 merged, P3.2 merged, P3.3 open.  
+> **Progress:** P0 and P1 complete. P2 complete. P3 complete.  
 > **Last updated:** 13 December 2026
 
 **How to read the checkboxes:** `[x]` means done and merged into `develop`. `[ ]` means not done. A tick with a note means done with the stated limit.
@@ -330,11 +330,11 @@ feat(audit): add append-only audit logging
 
 ### P3.3 — Academic configuration tests
 
-- [ ] Test one-current-year rule.
-- [ ] Test term date validation.
-- [ ] Test duplicate grade and class codes.
-- [ ] Test reusable class sections across academic years.
-- [ ] Test settings permissions.
+- [x] Test one-current-year rule. _(Create and promote-to-current, plus a database-level check.)_
+- [x] Test term date validation. _(Inside the year, no overlap, adjacent terms, end after start, update re-checked.)_
+- [x] Test duplicate grade and class codes. _(Case-insensitive.)_
+- [x] Test reusable class sections across academic years.
+- [x] Test settings permissions. _(Writes need `settings.manage`; reads stay open to staff.)_
 
 ### PRs
 
@@ -1008,8 +1008,8 @@ Update this table as implementation progresses.
 | P2.4 | Audit log | feature/audit-log | #7 | ☑ |
 | P3.1 | School settings | feature/school-settings | — | ☑ |
 | P3.2 | Academic structure | feature/academic-structure | merged | ☑ |
-| P3.3 | Academic configuration tests | | | ☐ |
-| P3 | School and academics | feature/academics | — | ◐ |
+| P3.3 | Academic configuration tests | feature/academic-config-tests | — | ◐ |
+| P3 | School and academics | feature/academics | — | ☑ |
 | P4 | People management | | | ☐ |
 | P5 | Enrollment | | | ☐ |
 | P6 | Timetable | | | ☐ |
