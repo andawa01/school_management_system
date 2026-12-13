@@ -3,7 +3,7 @@
 > **Status:** Build Plan v2.0 — Approved Design  
 > **Companion:** `docs/architecture/architecture.md`  
 > **Purpose:** Single source of truth for what we build, in what order, and how we ship it.  
-> **Progress:** P0 and P1 complete. P2.1 and P2.2 complete. P2.3 in review, P2.4 open.  
+> **Progress:** P0 and P1 complete. P2.1 to P2.3 complete. P2.4 in review.  
 > **Last updated:** 13 December 2026
 
 **How to read the checkboxes:** `[x]` means done and merged into `develop`. `[ ]` means not done. A tick with a note means done with the stated limit.
@@ -272,13 +272,13 @@ Split into manageable sub-PRs.
 
 ### P2.4 — Audit
 
-- [ ] Implement `audit_logs`.
-- [ ] Record security events.
-- [ ] Record sensitive administrative changes.
-- [ ] Record important academic and financial changes.
-- [ ] Record export and document access events where required.
-- [ ] Prevent ordinary application updates or deletion of audit records.
-- [ ] Implement authorized audit-log access.
+- [x] Implement `audit_logs`.
+- [x] Record security events. _(Login, failed login, logout, refresh reuse, MFA verify, enable and disable, password reset.)_
+- [x] Record sensitive administrative changes. _(User creation, deactivation, session revocation.)_
+- [ ] Record important academic and financial changes. _(Waits for the academic and finance modules, P3 to P9.)_
+- [ ] Record export and document access events where required. _(Waits for reports and stored files, P11.)_
+- [x] Prevent ordinary application updates or deletion of audit records. _(Database trigger: UPDATE and DELETE raise an error.)_
+- [x] Implement authorized audit-log access. _(`GET /api/v1/audit-logs`, needs `audit.read`.)_
 
 ### PRs
 
@@ -1004,7 +1004,8 @@ Update this table as implementation progresses.
 | P0 | Foundation | feature/infra-foundation | included in #2 | ☑ |
 | P1 | Core database | feature/core-db-setup | #2 | ☑ |
 | P2 | Identity and security | feature/auth-identity | #4, #5 | ◐ |
-| P2.3 | MFA and password reset | feature/mfa-password-reset | — | ◐ |
+| P2.3 | MFA and password reset | feature/mfa-password-reset | #6 | ☑ |
+| P2.4 | Audit log | feature/audit-log | — | ◐ |
 | P3 | School and academics | | | ☐ |
 | P4 | People management | | | ☐ |
 | P5 | Enrollment | | | ☐ |

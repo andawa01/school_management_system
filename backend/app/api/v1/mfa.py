@@ -29,7 +29,7 @@ from app.schemas.mfa import (
     MfaStatusResponse,
     MfaVerifyRequest,
 )
-from app.services import auth_service, mfa_service
+from app.services import audit_service, auth_service, mfa_service
 
 router = APIRouter(prefix="/auth/mfa", tags=["mfa"])
 
@@ -92,8 +92,26 @@ async def verify_mfa(
             ip_address=_client_ip(request),
             successful=False,
         )
+        await audit_service.record_event(
+            db,
+            action=audit_service.MFA_VERIFICATION_FAILED,
+            entity_type=audit_service.ENTITY_USER,
+            entity_id=user.id,
+            ip_address=_client_ip(request),
+            user_agent=request.headers.get("user-agent"),
+        )
         await db.commit()
         raise UnauthorizedError("The verification code is not valid.")
+
+    await audit_service.record_event(
+        db,
+        action=audit_service.MFA_VERIFIED,
+        entity_type=audit_service.ENTITY_USER,
+        entity_id=user.id,
+        actor=user,
+        ip_address=_client_ip(request),
+        user_agent=request.headers.get("user-agent"),
+    )
 
     result = await auth_service.complete_login(
         db,
@@ -191,6 +209,17 @@ async def confirm_totp(
         _normalize_code(payload.code),
     )
 
+    await audit_service.record_event(
+        db,
+        action=audit_service.MFA_ENABLED,
+        entity_type=audit_service.ENTITY_USER,
+        entity_id=user.id,
+        actor=user,
+        ip_address=_client_ip(request),
+        user_agent=request.headers.get("user-agent"),
+        after={"method": "TOTP"},
+    )
+
     if payload.challenge_token:
         result = await auth_service.complete_login(
             db,
@@ -214,6 +243,7 @@ async def confirm_totp(
 @router.post("/disable", status_code=status.HTTP_204_NO_CONTENT)
 async def disable_mfa(
     payload: MfaDisableRequest,
+    request: Request,
     context: CurrentAuth,
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> None:
@@ -235,4 +265,15 @@ async def disable_mfa(
         raise BadRequestError("The verification code is not valid.")
 
     await mfa_service.disable_mfa(db, context.user.id)
+
+    await audit_service.record_event(
+        db,
+        action=audit_service.MFA_DISABLED,
+        entity_type=audit_service.ENTITY_USER,
+        entity_id=context.user.id,
+        actor=context.user,
+        ip_address=_client_ip(request),
+        user_agent=request.headers.get("user-agent"),
+    )
+
     await db.commit()

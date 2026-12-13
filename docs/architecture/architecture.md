@@ -1128,6 +1128,14 @@ Dashboard totals are calculated initially. Aggregate tables and materialized vie
 
 Audit logs are append-only through normal application operations. Never log passwords, token values, secrets or unnecessary personal information.
 
+Implementation notes:
+
+- `actor_type` is `USER` or `SYSTEM`, and `actor_source` says where the action came from (for example `api`).
+- A database trigger on `audit_logs` rejects every `UPDATE` and `DELETE`, so even a bug in the application cannot rewrite history.
+- An event is written in the same transaction as the change it describes. Failure events, such as a wrong password, commit on their own so they are not lost.
+- Action names are stable strings, for example `auth.login_succeeded`, `auth.login_failed`, `auth.logout`, `auth.refresh_reuse_detected`, `auth.mfa_enabled`, `auth.mfa_disabled`, `auth.password_reset_completed`, `user.created`, `user.deactivated` and `user.sessions_revoked`.
+- `GET /api/v1/audit-logs` reads the log. It needs the `audit.read` permission, and supports filters on action, entity and time range.
+
 ### `user_sessions`
 
 - `id`

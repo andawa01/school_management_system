@@ -75,6 +75,7 @@ npm run dev
 | POST | `/api/v1/users` | Create an account. Needs `users.manage` |
 | PATCH | `/api/v1/users/{id}/deactivate` | Deactivate an account. Needs `users.manage` |
 | DELETE | `/api/v1/users/{id}/sessions` | Revoke all sessions of a user. Needs `users.manage` |
+| GET | `/api/v1/audit-logs` | Read the audit log, newest first. Needs `audit.read` |
 
 Tokens travel in HttpOnly cookies. The login response also sets a readable `csrf_token` cookie. Every unsafe request (POST, PUT, PATCH, DELETE) must send that value back in the `X-CSRF-Token` header.
 
