@@ -17,6 +17,7 @@ import asyncpg
 import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
+from sqlalchemy import text
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
@@ -29,6 +30,10 @@ from app.core.config import settings
 from app.core.database import get_db
 from app.main import create_app
 from app.models import Base
+from app.models.security.audit_log import (
+    AUDIT_LOG_FUNCTION_SQL,
+    AUDIT_LOG_TRIGGER_SQL,
+)
 
 
 def test_database_url() -> str:
@@ -67,6 +72,9 @@ async def _recreate_schema(url: str) -> None:
         async with engine.begin() as db_connection:
             await db_connection.run_sync(Base.metadata.drop_all)
             await db_connection.run_sync(Base.metadata.create_all)
+            # Match the migration: audit rows are append-only.
+            await db_connection.execute(text(AUDIT_LOG_FUNCTION_SQL))
+            await db_connection.execute(text(AUDIT_LOG_TRIGGER_SQL))
     finally:
         await engine.dispose()
 

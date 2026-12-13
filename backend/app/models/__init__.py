@@ -12,6 +12,7 @@ from app.models.identity import (
 
 # Import security models.
 from app.models.security import (
+    AuditLog,
     LoginAttempt,
     MfaRecoveryCode,
     PasswordResetToken,
@@ -34,4 +35,5 @@ __all__ = [
     "UserMfaMethod",
     "MfaRecoveryCode",
     "PasswordResetToken",
+    "AuditLog",
 ]

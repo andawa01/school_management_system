@@ -22,7 +22,7 @@ from app.schemas.auth import (
     SessionResponse,
     UserResponse,
 )
-from app.services import auth_service, session_service
+from app.services import audit_service, auth_service, session_service
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -48,12 +48,43 @@ async def login(
 ) -> LoginResponse:
     """Check the password. Then continue with MFA, or open a session."""
 
-    result = await auth_service.login(
+    ip_address = request.client.host if request.client else None
+    user_agent = request.headers.get("user-agent")
+
+    try:
+        result = await auth_service.login(
+            db,
+            email=payload.email,
+            password=payload.password,
+            ip_address=ip_address,
+            user_agent=user_agent,
+        )
+    except UnauthorizedError:
+        await audit_service.record_event(
+            db,
+            action=audit_service.LOGIN_FAILED,
+            entity_type=audit_service.ENTITY_USER,
+            ip_address=ip_address,
+            user_agent=user_agent,
+            after={"email": payload.email.strip().lower()},
+        )
+        # The failed attempt and its audit row must survive the 401.
+        await db.commit()
+        raise
+
+    await audit_service.record_event(
         db,
-        email=payload.email,
-        password=payload.password,
-        ip_address=request.client.host if request.client else None,
-        user_agent=request.headers.get("user-agent"),
+        action=(
+            audit_service.LOGIN_SUCCEEDED
+            if result.status == "authenticated"
+            else audit_service.LOGIN_CHALLENGE
+        ),
+        entity_type=audit_service.ENTITY_USER,
+        entity_id=result.user.id,
+        actor=result.user,
+        ip_address=ip_address,
+        user_agent=user_agent,
+        after={"status": result.status},
     )
 
     await db.commit()
@@ -93,6 +124,16 @@ async def refresh(
     result = await session_service.rotate_refresh_token(db, raw_refresh_token)
 
     if result.status != "rotated" or result.user_session is None:
+        if result.status == "reuse_detected" and result.user_session is not None:
+            await audit_service.record_event(
+                db,
+                action=audit_service.REFRESH_REUSE_DETECTED,
+                entity_type=audit_service.ENTITY_SESSION,
+                entity_id=result.user_session.id,
+                ip_address=request.client.host if request.client else None,
+                user_agent=request.headers.get("user-agent"),
+            )
+
         # Commit any reuse revocation before reporting the failure.
         await db.commit()
         raise UnauthorizedError("The refresh token is not valid.")
@@ -128,6 +169,7 @@ async def refresh(
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
 async def logout(
+    request: Request,
     response: Response,
     context: CurrentAuth,
     db: Annotated[AsyncSession, Depends(get_db)],
@@ -135,6 +177,15 @@ async def logout(
     """Revoke the current session and clear the cookies."""
 
     await session_service.revoke_session(db, context.user_session, "logout")
+    await audit_service.record_event(
+        db,
+        action=audit_service.LOGOUT,
+        entity_type=audit_service.ENTITY_SESSION,
+        entity_id=context.user_session.id,
+        actor=context.user,
+        ip_address=request.client.host if request.client else None,
+        user_agent=request.headers.get("user-agent"),
+    )
     await db.commit()
 
     clear_auth_cookies(response)
