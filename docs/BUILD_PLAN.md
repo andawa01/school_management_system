@@ -3,7 +3,7 @@
 > **Status:** Build Plan v2.0 — Approved Design  
 > **Companion:** `docs/architecture/architecture.md`  
 > **Purpose:** Single source of truth for what we build, in what order, and how we ship it.  
-> **Progress:** P0 and P1 complete. P2 complete. P3 complete. P4.1 in review.  
+> **Progress:** P0 and P1 complete. P2 complete. P3 complete. P4.1 merged, P4.2 in review.  
 > **Last updated:** 13 December 2026
 
 **How to read the checkboxes:** `[x]` means done and merged into `develop`. `[ ]` means not done. A tick with a note means done with the stated limit.
@@ -368,15 +368,15 @@ SCHOOL_ADMIN can configure a complete academic year, its terms, grades, reusable
 
 ### P4.2 — Guardians
 
-- [ ] Create `guardians`.
-- [ ] Create `student_guardians`.
-- [ ] Enforce unique guardian/student relationship.
-- [ ] Enforce one primary guardian per student.
-- [ ] Implement multiple guardians per student.
-- [ ] Implement one guardian linked to multiple students.
-- [ ] Implement guardian relationship management.
-- [ ] Do not create guardian login accounts.
-- [ ] Do not implement guardian portal access.
+- [x] Create `guardians`.
+- [x] Create `student_guardians`.
+- [x] Enforce unique guardian/student relationship.
+- [x] Enforce one primary guardian per student. _(Partial unique index, plus clearing the old primary.)_
+- [x] Implement multiple guardians per student.
+- [x] Implement one guardian linked to multiple students.
+- [x] Implement guardian relationship management. _(Add, update and remove links.)_
+- [x] Do not create guardian login accounts. _(Guardians have no user link.)_
+- [x] Do not implement guardian portal access.
 
 ### P4.3 — Staff
 
@@ -1010,7 +1010,8 @@ Update this table as implementation progresses.
 | P3.2 | Academic structure | feature/academic-structure | merged | ☑ |
 | P3.3 | Academic configuration tests | feature/academic-config-tests | — | ◐ |
 | P3 | School and academics | feature/academics | — | ☑ |
-| P4.1 | Students | feature/students | — | ◐ |
+| P4.1 | Students | feature/students | merged | ☑ |
+| P4.2 | Guardians | feature/guardians | — | ◐ |
 | P4 | People management | | | ◐ |
 | P5 | Enrollment | | | ☐ |
 | P6 | Timetable | | | ☐ |
