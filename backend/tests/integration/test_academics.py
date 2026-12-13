@@ -561,6 +561,114 @@ async def test_academic_writes_need_the_permission(
     assert read.status_code == 200
 
 
+async def test_promoting_a_year_to_current_demotes_the_previous(
+    client: AsyncClient,
+    db_session: AsyncSession,
+) -> None:
+    await login_admin(client, db_session)
+
+    await make_year(client, name="2025", is_current=True)
+    second = await make_year(
+        client,
+        name="2026",
+        start_date="2026-01-05",
+        end_date="2026-12-04",
+    )
+
+    response = await client.patch(
+        f"/api/v1/academic-years/{second['id']}",
+        json={"is_current": True},
+        headers=csrf_headers(client),
+    )
+    assert response.status_code == 200
+    assert response.json()["is_current"] is True
+
+    listed = (await client.get("/api/v1/academic-years")).json()
+    current = [row["id"] for row in listed if row["is_current"]]
+    assert current == [second["id"]]
+
+
+async def test_adjacent_terms_are_allowed(
+    client: AsyncClient,
+    db_session: AsyncSession,
+) -> None:
+    await login_admin(client, db_session)
+    year = await make_year(client)
+
+    first = await client.post(
+        f"/api/v1/academic-years/{year['id']}/terms",
+        json={
+            "term_number": 1,
+            "name": "Term 1",
+            "start_date": "2026-01-05",
+            "end_date": "2026-04-03",
+        },
+        headers=csrf_headers(client),
+    )
+    assert first.status_code == 201, first.text
+
+    # The next term starts the day after the first one ends. That is not an overlap.
+    second = await client.post(
+        f"/api/v1/academic-years/{year['id']}/terms",
+        json={
+            "term_number": 2,
+            "name": "Term 2",
+            "start_date": "2026-04-04",
+            "end_date": "2026-07-31",
+        },
+        headers=csrf_headers(client),
+    )
+    assert second.status_code == 201, second.text
+
+
+async def test_term_end_must_be_after_start(
+    client: AsyncClient,
+    db_session: AsyncSession,
+) -> None:
+    await login_admin(client, db_session)
+    year = await make_year(client)
+
+    response = await client.post(
+        f"/api/v1/academic-years/{year['id']}/terms",
+        json={
+            "term_number": 1,
+            "name": "Term 1",
+            "start_date": "2026-06-01",
+            "end_date": "2026-05-01",
+        },
+        headers=csrf_headers(client),
+    )
+    assert response.status_code == 400
+
+
+async def test_term_update_keeps_dates_valid(
+    client: AsyncClient,
+    db_session: AsyncSession,
+) -> None:
+    await login_admin(client, db_session)
+    year = await make_year(client)
+
+    term = (
+        await client.post(
+            f"/api/v1/academic-years/{year['id']}/terms",
+            json={
+                "term_number": 1,
+                "name": "Term 1",
+                "start_date": "2026-01-05",
+                "end_date": "2026-04-03",
+            },
+            headers=csrf_headers(client),
+        )
+    ).json()
+
+    outside_year = await client.patch(
+        f"/api/v1/academic-years/{year['id']}/terms/{term['id']}",
+        json={"end_date": "2027-01-01"},
+        headers=csrf_headers(client),
+    )
+    assert outside_year.status_code == 400
+
+
 async def test_academic_changes_are_audited(
     client: AsyncClient,
     db_session: AsyncSession,
