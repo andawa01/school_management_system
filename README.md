@@ -76,6 +76,11 @@ npm run dev
 | PATCH | `/api/v1/users/{id}/deactivate` | Deactivate an account. Needs `users.manage` |
 | DELETE | `/api/v1/users/{id}/sessions` | Revoke all sessions of a user. Needs `users.manage` |
 | GET | `/api/v1/audit-logs` | Read the audit log, newest first. Needs `audit.read` |
+| GET | `/api/v1/settings/school` | Read the school profile. Any signed-in user |
+| PUT | `/api/v1/settings/school` | Create or update the school profile. Needs `settings.manage` |
+| GET | `/api/v1/settings/system` | List known settings with stored values or defaults. Needs `settings.manage` |
+| PUT | `/api/v1/settings/system/{key}` | Store one setting. Needs `settings.manage` |
+| DELETE | `/api/v1/settings/system/{key}` | Reset one setting to its default. Needs `settings.manage` |
 
 Tokens travel in HttpOnly cookies. The login response also sets a readable `csrf_token` cookie. Every unsafe request (POST, PUT, PATCH, DELETE) must send that value back in the `X-CSRF-Token` header.
 

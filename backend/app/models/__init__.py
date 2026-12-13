@@ -21,6 +21,9 @@ from app.models.security import (
     UserSession,
 )
 
+# Import settings models.
+from app.models.settings import SchoolSettings, SystemSetting
+
 __all__ = [
     "Base",
     "Person",
@@ -36,4 +39,6 @@ __all__ = [
     "MfaRecoveryCode",
     "PasswordResetToken",
     "AuditLog",
+    "SchoolSettings",
+    "SystemSetting",
 ]

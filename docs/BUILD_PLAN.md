@@ -3,7 +3,7 @@
 > **Status:** Build Plan v2.0 — Approved Design  
 > **Companion:** `docs/architecture/architecture.md`  
 > **Purpose:** Single source of truth for what we build, in what order, and how we ship it.  
-> **Progress:** P0 and P1 complete. P2.1 to P2.3 complete. P2.4 in review.  
+> **Progress:** P0 and P1 complete. P2 complete. P3.1 in review, P3.2 to P3.3 open.  
 > **Last updated:** 13 December 2026
 
 **How to read the checkboxes:** `[x]` means done and merged into `develop`. `[ ]` means not done. A tick with a note means done with the stated limit.
@@ -305,13 +305,13 @@ feat(audit): add append-only audit logging
 
 ### P3.1 — School settings
 
-- [ ] Create `school_settings`.
-- [ ] Enforce one logical school settings record.
-- [ ] Implement school profile management.
-- [ ] Link the school logo to `stored_files` when document storage is available.
-- [ ] Create `system_settings`.
-- [ ] Implement authorized settings management.
-- [ ] Keep secrets outside database settings.
+- [x] Create `school_settings`.
+- [x] Enforce one logical school settings record. _(Unique `singleton` column, plus a check constraint.)_
+- [x] Implement school profile management. _(`GET` and `PUT /api/v1/settings/school`.)_
+- [ ] Link the school logo to `stored_files` when document storage is available. _(Waits for P4.4.)_
+- [x] Create `system_settings`.
+- [x] Implement authorized settings management. _(`/api/v1/settings/system`, needs `settings.manage`.)_
+- [x] Keep secrets outside database settings. _(Only known setting keys are accepted, so a secret cannot be stored.)_
 
 ### P3.2 — Academic structure
 
@@ -1005,8 +1005,9 @@ Update this table as implementation progresses.
 | P1 | Core database | feature/core-db-setup | #2 | ☑ |
 | P2 | Identity and security | feature/auth-identity | #4, #5 | ◐ |
 | P2.3 | MFA and password reset | feature/mfa-password-reset | #6 | ☑ |
-| P2.4 | Audit log | feature/audit-log | — | ◐ |
-| P3 | School and academics | | | ☐ |
+| P2.4 | Audit log | feature/audit-log | #7 | ☑ |
+| P3.1 | School settings | feature/school-settings | — | ◐ |
+| P3 | School and academics | feature/academics | — | ◐ |
 | P4 | People management | | | ☐ |
 | P5 | Enrollment | | | ☐ |
 | P6 | Timetable | | | ☐ |

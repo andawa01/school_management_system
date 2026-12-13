@@ -28,9 +28,14 @@ PASSWORD_RESET_COMPLETED = "auth.password_reset_completed"  # noqa: S105
 USER_CREATED = "user.created"
 USER_DEACTIVATED = "user.deactivated"
 USER_SESSIONS_REVOKED = "user.sessions_revoked"
+SETTINGS_SCHOOL_UPDATED = "settings.school_updated"
+SETTINGS_SYSTEM_UPDATED = "settings.system_updated"
+SETTINGS_SYSTEM_RESET = "settings.system_reset"
 
 ENTITY_USER = "user"
 ENTITY_SESSION = "user_session"
+ENTITY_SCHOOL_SETTINGS = "school_settings"
+ENTITY_SYSTEM_SETTING = "system_setting"
 
 
 def _json_data(value: dict[str, Any] | None) -> dict[str, Any] | None:
