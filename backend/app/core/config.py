@@ -25,9 +25,18 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
 
-    # Cookie security
+    # Sessions and cookies
+    SESSION_INACTIVITY_MINUTES: int = 30
+    ACCESS_TOKEN_COOKIE_NAME: str = "access_token"  # noqa: S105
+    REFRESH_TOKEN_COOKIE_NAME: str = "refresh_token"  # noqa: S105
+    CSRF_COOKIE_NAME: str = "csrf_token"  # noqa: S105
+    CSRF_HEADER_NAME: str = "X-CSRF-Token"
     COOKIE_SECURE: bool = False
     COOKIE_SAMESITE: str = "lax"
+
+    # Login throttling
+    LOGIN_MAX_FAILED_ATTEMPTS: int = 5
+    LOGIN_FAILURE_WINDOW_MINUTES: int = 15
 
     model_config = SettingsConfigDict(
         env_file=".env",

@@ -4,6 +4,10 @@ Tests run against a real PostgreSQL database. The database name is
 TEST_DATABASE_URL, or DATABASE_URL with "_test" added to its name.
 The database is created if it does not exist, and its schema is rebuilt
 from the SQLAlchemy models once per test session.
+
+Each test runs inside an outer transaction that is rolled back at the end.
+A session commit only releases a savepoint, so committed data stays
+invisible to other tests.
 """
 
 import asyncio
@@ -83,18 +87,30 @@ async def test_engine(database_url: str) -> AsyncIterator[AsyncEngine]:
 
 @pytest_asyncio.fixture
 async def db_session(test_engine: AsyncEngine) -> AsyncIterator[AsyncSession]:
-    async with AsyncSession(test_engine, expire_on_commit=False) as session:
-        yield session
-        await session.rollback()
+    """A session whose work is rolled back when the test ends."""
+
+    async with test_engine.connect() as connection:
+        transaction = await connection.begin()
+        session = AsyncSession(
+            bind=connection,
+            expire_on_commit=False,
+            join_transaction_mode="create_savepoint",
+        )
+        try:
+            yield session
+        finally:
+            await session.close()
+            await transaction.rollback()
 
 
 @pytest_asyncio.fixture
-async def client(test_engine: AsyncEngine) -> AsyncIterator[AsyncClient]:
+async def client(db_session: AsyncSession) -> AsyncIterator[AsyncClient]:
+    """An API client that shares the test session and its transaction."""
+
     application = create_app()
 
     async def override_get_db() -> AsyncIterator[AsyncSession]:
-        async with AsyncSession(test_engine, expire_on_commit=False) as session:
-            yield session
+        yield db_session
 
     application.dependency_overrides[get_db] = override_get_db
 

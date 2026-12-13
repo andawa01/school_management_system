@@ -1,0 +1,194 @@
+import secrets
+from datetime import UTC, datetime
+from typing import Annotated
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Request, Response, status
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.api.deps import AuthContext, CurrentAuth, get_auth_context
+from app.core.config import settings
+from app.core.cookies import clear_auth_cookies, set_auth_cookies
+from app.core.database import get_db
+from app.core.exceptions import NotFoundError, UnauthorizedError
+from app.core.tokens import create_access_token
+from app.models.identity import User
+from app.models.security import UserSession
+from app.schemas.auth import (
+    LoginRequest,
+    MessageResponse,
+    SessionResponse,
+    UserResponse,
+)
+from app.services import auth_service, session_service
+
+router = APIRouter(prefix="/auth", tags=["auth"])
+
+
+async def build_user_response(db: AsyncSession, user: User) -> UserResponse:
+    roles, permissions = await auth_service.user_roles_and_permissions(db, user.id)
+
+    return UserResponse(
+        id=user.id,
+        email=user.email,
+        is_active=user.is_active,
+        roles=roles,
+        permissions=permissions,
+    )
+
+
+@router.post("/login", response_model=UserResponse)
+async def login(
+    payload: LoginRequest,
+    request: Request,
+    response: Response,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> UserResponse:
+    """Check credentials, open a session and set the auth cookies."""
+
+    result = await auth_service.login(
+        db,
+        email=payload.email,
+        password=payload.password,
+        ip_address=request.client.host if request.client else None,
+        user_agent=request.headers.get("user-agent"),
+    )
+
+    await db.commit()
+
+    set_auth_cookies(
+        response,
+        access_token=result.access_token,
+        refresh_token=result.refresh_token,
+        csrf_token=result.csrf_token,
+    )
+
+    return await build_user_response(db, result.user)
+
+
+@router.post("/refresh", response_model=MessageResponse)
+async def refresh(
+    request: Request,
+    response: Response,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> MessageResponse:
+    """Rotate the refresh token and issue a new access token."""
+
+    raw_refresh_token = request.cookies.get(settings.REFRESH_TOKEN_COOKIE_NAME)
+
+    if not raw_refresh_token:
+        raise UnauthorizedError("The refresh token is missing.")
+
+    result = await session_service.rotate_refresh_token(db, raw_refresh_token)
+
+    if result.status != "rotated" or result.user_session is None:
+        # Commit any reuse revocation before reporting the failure.
+        await db.commit()
+        raise UnauthorizedError("The refresh token is not valid.")
+
+    now = datetime.now(UTC)
+
+    if session_service.session_expired_by_inactivity(result.user_session, now):
+        await session_service.revoke_session(db, result.user_session, "inactivity")
+        await db.commit()
+        raise UnauthorizedError("The session expired from inactivity.")
+
+    user = await db.get(User, result.user_session.user_id)
+
+    if user is None or not user.is_active:
+        await session_service.revoke_session(
+            db, result.user_session, "account_inactive"
+        )
+        await db.commit()
+        raise UnauthorizedError("The account is not active.")
+
+    await db.commit()
+
+    set_auth_cookies(
+        response,
+        access_token=create_access_token(str(user.id), str(result.user_session.id)),
+        refresh_token=result.raw_refresh_token or "",
+        csrf_token=request.cookies.get(settings.CSRF_COOKIE_NAME)
+        or secrets.token_urlsafe(32),
+    )
+
+    return MessageResponse(status="refreshed")
+
+
+@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
+async def logout(
+    response: Response,
+    context: CurrentAuth,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> None:
+    """Revoke the current session and clear the cookies."""
+
+    await session_service.revoke_session(db, context.user_session, "logout")
+    await db.commit()
+
+    clear_auth_cookies(response)
+
+
+@router.get("/me", response_model=UserResponse)
+async def me(
+    context: Annotated[AuthContext, Depends(get_auth_context)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> UserResponse:
+    """Return the signed-in user, with roles and permissions."""
+
+    return await build_user_response(db, context.user)
+
+
+@router.get("/sessions", response_model=list[SessionResponse])
+async def list_sessions(
+    context: CurrentAuth,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> list[SessionResponse]:
+    """List the open sessions of the signed-in user."""
+
+    now = datetime.now(UTC)
+    rows = await db.execute(
+        select(UserSession).where(
+            UserSession.user_id == context.user.id,
+            UserSession.revoked_at.is_(None),
+            UserSession.expires_at > now,
+        )
+    )
+
+    return [
+        SessionResponse(
+            id=user_session.id,
+            created_at=user_session.created_at,
+            last_activity_at=user_session.last_activity_at,
+            expires_at=user_session.expires_at,
+            ip_address=(
+                str(user_session.ip_address)
+                if user_session.ip_address is not None
+                else None
+            ),
+            user_agent=user_session.user_agent,
+            current=user_session.id == context.user_session.id,
+        )
+        for user_session in rows.scalars()
+    ]
+
+
+@router.delete(
+    "/sessions/{session_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+async def revoke_own_session(
+    session_id: UUID,
+    context: CurrentAuth,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> None:
+    """Revoke one of the signed-in user's own sessions."""
+
+    user_session = await db.get(UserSession, session_id)
+
+    if user_session is None or user_session.user_id != context.user.id:
+        raise NotFoundError("The session does not exist.")
+
+    await session_service.revoke_session(db, user_session, "user_revoked")
+    await db.commit()

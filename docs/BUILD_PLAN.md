@@ -247,19 +247,19 @@ Split into manageable sub-PRs.
 - [x] Implement Argon2id password hashing. _(`app/core/security.py`, via `pwdlib`.)_
 - [x] Implement `user_sessions`. _(Model and migration only. Endpoints open.)_
 - [x] Implement `refresh_tokens`. _(Model and migration only. Endpoints open.)_
-- [ ] Implement login and logout.
-- [ ] Implement access-token cookies.
-- [x] Implement rotating refresh tokens. _(Service in `app/services/session_service.py`. No endpoint and no test yet.)_
-- [x] Implement refresh-token reuse detection. _(In the same service. No endpoint and no test yet.)_
-- [ ] Implement server-side session revocation.
-- [ ] Implement `GET /auth/me`.
+- [x] Implement login and logout. _(`POST /api/v1/auth/login`, `POST /api/v1/auth/logout`.)_
+- [x] Implement access-token cookies. _(HttpOnly cookies for access and refresh tokens.)_
+- [x] Implement rotating refresh tokens. _(`POST /api/v1/auth/refresh`, with tests.)_
+- [x] Implement refresh-token reuse detection. _(Reuse revokes the session. Tested.)_
+- [x] Implement server-side session revocation. _(`GET /auth/sessions`, `DELETE /auth/sessions/{id}`.)_
+- [x] Implement `GET /auth/me`.
 - [ ] Implement password-reset tokens.
-- [ ] Implement login attempt tracking.
-- [ ] Implement rate limiting.
-- [ ] Implement CSRF protection.
-- [ ] Implement configurable inactivity expiry.
-- [ ] Implement administrator session revocation.
-- [ ] Implement account-deactivation session invalidation.
+- [x] Implement login attempt tracking. _(`login_attempts` table.)_
+- [ ] Implement rate limiting. _(Login throttling after repeated failures is in place. General Redis rate limiting is still open.)_
+- [x] Implement CSRF protection. _(Double-submit cookie, required on unsafe requests.)_
+- [x] Implement configurable inactivity expiry. _(`SESSION_INACTIVITY_MINUTES`.)_
+- [x] Implement administrator session revocation. _(`DELETE /users/{id}/sessions`, needs `users.manage`.)_
+- [x] Implement account-deactivation session invalidation.
 
 ### P2.3 — MFA
 

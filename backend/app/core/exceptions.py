@@ -49,6 +49,11 @@ class ConflictError(AppError):
     title = "Conflict"
 
 
+class TooManyRequestsError(AppError):
+    status_code = 429
+    title = "Too Many Requests"
+
+
 class ServiceUnavailableError(AppError):
     status_code = 503
     title = "Service Unavailable"
