@@ -3,7 +3,7 @@
 > **Status:** Build Plan v2.0 — Approved Design  
 > **Companion:** `docs/architecture/architecture.md`  
 > **Purpose:** Single source of truth for what we build, in what order, and how we ship it.  
-> **Progress:** P0 to P8 complete. P9 in progress (PR 1 of 4).  
+> **Progress:** P0 to P8 complete. P9 in progress (PR 2 of 4).  
 > **Last updated:** 19 December 2026
 
 **How to read the checkboxes:** `[x]` means done and merged into `develop`. `[ ]` means not done. A tick with a note means done with the stated limit.
@@ -602,18 +602,18 @@ This phase requires careful transaction and accounting tests.
 
 ### P9.3 — Payments
 
-- [ ] Create `payment_methods`.
-- [ ] Create `payments`.
-- [ ] Create `payment_allocations`.
-- [ ] Create `payment_transactions`.
-- [ ] Implement manual payment recording.
-- [ ] Implement unique payment references.
-- [ ] Implement receipt numbering.
-- [ ] Support partial payments.
-- [ ] Support one payment across multiple invoices.
-- [ ] Support multiple payments against one invoice.
-- [ ] Prevent over-allocation.
-- [ ] Enforce same-student payment/invoice relationships.
+- [x] Create `payment_methods`. _(Code unique; `/api/v1/payment-methods`.)_
+- [x] Create `payments`.
+- [x] Create `payment_allocations`.
+- [x] Create `payment_transactions`. _(Manual payments write one MANUAL row; idempotency key and provider reference are unique.)_
+- [x] Implement manual payment recording. _(`POST /api/v1/payments`; needs `finance.payment.record`.)_
+- [x] Implement unique payment references. _(Case-insensitive check.)_
+- [x] Implement receipt numbering. _(Atomic counter; `RCP-<year>-<sequence>`.)_
+- [x] Support partial payments.
+- [x] Support one payment across multiple invoices.
+- [x] Support multiple payments against one invoice.
+- [x] Prevent over-allocation. _(Checked against the payment remaining amount and the invoice balance.)_
+- [x] Enforce same-student payment/invoice relationships.
 
 ### P9.4 — Refunds and reversals
 
@@ -1019,7 +1019,7 @@ Update this table as implementation progresses.
 | P6 | Timetable | feature/timetable | #16 | ☑ |
 | P7 | Attendance | feature/attendance | #17 | ☑ |
 | P8 | Assessments and results | feature/assessments | #18 | ☑ |
-| P9 | Finance | feature/finance-fees | — | ◐ |
+| P9 | Finance | feature/finance-payments | — | ◐ |
 | P10 | Communications | | | ☐ |
 | P11 | Reports and exports | | | ☐ |
 | P12 | Hardening and deployment | | | ☐ |

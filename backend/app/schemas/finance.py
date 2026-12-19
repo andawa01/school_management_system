@@ -196,3 +196,77 @@ class InvoiceResponse(BaseModel):
     adjustments: list[InvoiceAdjustmentResponse]
     created_at: datetime
     updated_at: datetime
+
+
+# --- Payments ----------------------------------------------------------
+
+PaymentStatus = Literal[
+    "PENDING",
+    "COMPLETED",
+    "PARTIALLY_REVERSED",
+    "REVERSED",
+    "FAILED",
+]
+
+
+class PaymentMethodCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    code: str = Field(min_length=1, max_length=40)
+    is_active: bool = True
+
+
+class PaymentMethodUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=100)
+    code: str | None = Field(default=None, min_length=1, max_length=40)
+    is_active: bool | None = None
+
+
+class PaymentMethodResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    name: str
+    code: str
+    is_active: bool
+
+
+class PaymentAllocationResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    payment_id: uuid.UUID
+    invoice_id: uuid.UUID
+    amount_allocated: Decimal
+    created_at: datetime
+
+
+class PaymentCreate(BaseModel):
+    student_id: uuid.UUID
+    amount: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
+    payment_method_id: uuid.UUID
+    transaction_reference: str | None = Field(default=None, max_length=120)
+    payment_date: date
+    payment_reference: str = Field(min_length=1, max_length=80)
+
+
+class PaymentResponse(BaseModel):
+    id: uuid.UUID
+    student_id: uuid.UUID
+    payment_reference: str
+    amount: Decimal
+    payment_method_id: uuid.UUID
+    transaction_reference: str | None
+    payment_date: date
+    recorded_by: uuid.UUID
+    status: str
+    receipt_number: str | None
+    receipt_issued_at: datetime | None
+    unallocated_amount: Decimal
+    allocations: list[PaymentAllocationResponse]
+    created_at: datetime
+    updated_at: datetime
+
+
+class PaymentAllocationCreate(BaseModel):
+    invoice_id: uuid.UUID
+    amount: Decimal = Field(gt=0, max_digits=12, decimal_places=2)

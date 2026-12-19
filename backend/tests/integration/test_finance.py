@@ -4,6 +4,7 @@ from typing import Any
 from uuid import uuid4
 
 from httpx import AsyncClient
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import mfa as mfa_core
@@ -16,6 +17,7 @@ from app.models.academics import (
     GradeLevel,
 )
 from app.models.enrollment import ClassPlacement, Enrollment
+from app.models.finance import Payment, PaymentTransaction
 from app.models.identity import Person, User
 from app.models.people import Student
 from app.services import identity_service, mfa_service
@@ -853,3 +855,460 @@ async def test_finance_permissions(
 
     assert admin.id  # keep the fixture user used
     assert base["student"].id
+
+
+# --- Payments -----------------------------------------------------------
+
+
+async def create_method(
+    client: AsyncClient,
+    *,
+    name: str = "Cash",
+    code: str = "CASH",
+) -> Any:
+    response = await post_json(
+        client,
+        "/api/v1/payment-methods",
+        {"name": name, "code": code},
+    )
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+async def record_payment(
+    client: AsyncClient,
+    base: dict[str, Any],
+    method_id: str,
+    *,
+    amount: str = "3000.00",
+    reference: str = "PAY-001",
+    student_id: str | None = None,
+) -> Any:
+    return await post_json(
+        client,
+        "/api/v1/payments",
+        {
+            "student_id": student_id or str(base["student"].id),
+            "amount": amount,
+            "payment_method_id": method_id,
+            "transaction_reference": "SLIP-1",
+            "payment_date": TODAY.isoformat(),
+            "payment_reference": reference,
+        },
+    )
+
+
+async def issue_invoice_for(
+    client: AsyncClient,
+    base: dict[str, Any],
+    structure_id: str,
+) -> dict[str, Any]:
+    created = await create_invoice(client, base, structure_id)
+    assert created.status_code == 201, created.text
+    invoice = created.json()
+    issued = await post_json(client, f"/api/v1/invoices/{invoice['id']}/issue")
+    assert issued.status_code == 200, issued.text
+    return issued.json()
+
+
+async def test_payment_methods_and_payment_recording(
+    client: AsyncClient,
+    db_session: AsyncSession,
+) -> None:
+    await login_admin(client, db_session)
+    base = await setup_finance_base(db_session)
+
+    method = await create_method(client)
+    assert method["code"] == "CASH"
+    assert method["is_active"] is True
+
+    duplicate = await post_json(
+        client,
+        "/api/v1/payment-methods",
+        {"name": "Cash again", "code": "cash"},
+    )
+    assert duplicate.status_code == 409
+
+    blank = await post_json(
+        client,
+        "/api/v1/payment-methods",
+        {"name": "   ", "code": "CASH2"},
+    )
+    assert blank.status_code == 400
+
+    inactive_method = await create_method(client, name="Bank", code="BANK")
+    deactivated = await patch_json(
+        client,
+        f"/api/v1/payment-methods/{inactive_method['id']}",
+        {"is_active": False},
+    )
+    assert deactivated.status_code == 200
+
+    recorded = await record_payment(client, base, method["id"])
+    assert recorded.status_code == 201, recorded.text
+    payment = recorded.json()
+    assert payment["status"] == "COMPLETED"
+    assert payment["payment_reference"] == "PAY-001"
+    assert payment["transaction_reference"] == "SLIP-1"
+    assert payment["receipt_number"].startswith(f"RCP-{TODAY.year}-")
+    assert payment["receipt_issued_at"] is not None
+    assert payment["recorded_by"] is not None
+    assert money(payment["amount"]) == Decimal("3000.00")
+    assert money(payment["unallocated_amount"]) == Decimal("3000.00")
+    assert payment["allocations"] == []
+
+    duplicate_ref = await record_payment(
+        client,
+        base,
+        method["id"],
+        reference="pay-001",
+    )
+    assert duplicate_ref.status_code == 409
+
+    zero = await record_payment(client, base, method["id"], amount="0.00")
+    assert zero.status_code == 422
+
+    inactive = await record_payment(
+        client,
+        base,
+        inactive_method["id"],
+        reference="PAY-002",
+    )
+    assert inactive.status_code == 400
+
+    missing_student = await record_payment(
+        client,
+        base,
+        method["id"],
+        reference="PAY-003",
+        student_id=str(uuid4()),
+    )
+    assert missing_student.status_code == 404
+
+    transactions = (
+        (await db_session.execute(select(PaymentTransaction))).scalars().all()
+    )
+    assert len(transactions) == 1
+    assert transactions[0].provider == "MANUAL"
+    assert transactions[0].payment_id is not None
+    assert transactions[0].idempotency_key.startswith("manual-payment:")
+
+    listed = await client.get(
+        "/api/v1/payments",
+        params={"student_id": str(base["student"].id), "status": "COMPLETED"},
+    )
+    assert listed.status_code == 200
+    assert len(listed.json()) == 1
+
+    read = await client.get(f"/api/v1/payments/{payment['id']}")
+    assert read.status_code == 200
+    assert read.json()["receipt_number"] == payment["receipt_number"]
+
+
+async def test_payment_allocations_across_invoices(
+    client: AsyncClient,
+    db_session: AsyncSession,
+) -> None:
+    await login_admin(client, db_session)
+    base = await setup_finance_base(db_session)
+
+    category = await create_category(client)
+    structure = await create_structure(client, base)
+    await add_item(client, structure["id"], category["id"], amount="5000.00")
+    method = await create_method(client)
+
+    invoice_one = await issue_invoice_for(client, base, structure["id"])
+    invoice_two = await issue_invoice_for(client, base, structure["id"])
+
+    payment = await record_payment(
+        client,
+        base,
+        method["id"],
+        amount="8000.00",
+        reference="PAY-ALLOC-1",
+    )
+    assert payment.status_code == 201, payment.text
+    payment_id = payment.json()["id"]
+
+    first = await post_json(
+        client,
+        f"/api/v1/payments/{payment_id}/allocations",
+        {"invoice_id": invoice_one["id"], "amount": "2000.00"},
+    )
+    assert first.status_code == 201, first.text
+    assert money(first.json()["amount_allocated"]) == Decimal("2000.00")
+
+    read_one = await client.get(f"/api/v1/invoices/{invoice_one['id']}")
+    assert read_one.json()["status"] == "PARTIALLY_PAID"
+    assert money(read_one.json()["balance"]) == Decimal("3000.00")
+
+    second = await post_json(
+        client,
+        f"/api/v1/payments/{payment_id}/allocations",
+        {"invoice_id": invoice_one["id"], "amount": "3000.00"},
+    )
+    assert second.status_code == 201, second.text
+    read_one = await client.get(f"/api/v1/invoices/{invoice_one['id']}")
+    assert read_one.json()["status"] == "PAID"
+    assert money(read_one.json()["balance"]) == Decimal("0.00")
+
+    third = await post_json(
+        client,
+        f"/api/v1/payments/{payment_id}/allocations",
+        {"invoice_id": invoice_two["id"], "amount": "3000.00"},
+    )
+    assert third.status_code == 201, third.text
+    read_two = await client.get(f"/api/v1/invoices/{invoice_two['id']}")
+    assert read_two.json()["status"] == "PARTIALLY_PAID"
+    assert money(read_two.json()["balance"]) == Decimal("2000.00")
+
+    read_payment = await client.get(f"/api/v1/payments/{payment_id}")
+    assert len(read_payment.json()["allocations"]) == 3
+    assert money(read_payment.json()["unallocated_amount"]) == Decimal("0.00")
+
+    over = await post_json(
+        client,
+        f"/api/v1/payments/{payment_id}/allocations",
+        {"invoice_id": invoice_two["id"], "amount": "1.00"},
+    )
+    assert over.status_code == 400
+
+    payment_two = await record_payment(
+        client,
+        base,
+        method["id"],
+        amount="2000.00",
+        reference="PAY-ALLOC-2",
+    )
+    assert payment_two.status_code == 201, payment_two.text
+    final = await post_json(
+        client,
+        f"/api/v1/payments/{payment_two.json()['id']}/allocations",
+        {"invoice_id": invoice_two["id"], "amount": "2000.00"},
+    )
+    assert final.status_code == 201, final.text
+    read_two = await client.get(f"/api/v1/invoices/{invoice_two['id']}")
+    assert read_two.json()["status"] == "PAID"
+    assert money(read_two.json()["balance"]) == Decimal("0.00")
+
+    listed = await client.get(
+        "/api/v1/payments",
+        params={"student_id": str(base["student"].id)},
+    )
+    assert len(listed.json()) == 2
+
+
+async def test_payment_allocation_validation(
+    client: AsyncClient,
+    db_session: AsyncSession,
+) -> None:
+    await login_admin(client, db_session)
+    base = await setup_finance_base(db_session)
+
+    category = await create_category(client)
+    structure = await create_structure(client, base)
+    await add_item(client, structure["id"], category["id"], amount="5000.00")
+    method = await create_method(client)
+
+    draft = await create_invoice(client, base, structure["id"])
+    assert draft.status_code == 201, draft.text
+    draft_id = draft.json()["id"]
+
+    payment = await record_payment(
+        client,
+        base,
+        method["id"],
+        amount="10000.00",
+        reference="PAY-VALID-1",
+    )
+    assert payment.status_code == 201, payment.text
+    payment_id = payment.json()["id"]
+
+    draft_alloc = await post_json(
+        client,
+        f"/api/v1/payments/{payment_id}/allocations",
+        {"invoice_id": draft_id, "amount": "1000.00"},
+    )
+    assert draft_alloc.status_code == 409
+
+    issued = await post_json(client, f"/api/v1/invoices/{draft_id}/issue")
+    assert issued.status_code == 200
+
+    other_student = await create_student(db_session)
+    other_payment = await record_payment(
+        client,
+        base,
+        method["id"],
+        amount="5000.00",
+        reference="PAY-OTHER-1",
+        student_id=str(other_student.id),
+    )
+    assert other_payment.status_code == 201, other_payment.text
+    other_alloc = await post_json(
+        client,
+        f"/api/v1/payments/{other_payment.json()['id']}/allocations",
+        {"invoice_id": draft_id, "amount": "1000.00"},
+    )
+    assert other_alloc.status_code == 400
+
+    over_invoice = await post_json(
+        client,
+        f"/api/v1/payments/{payment_id}/allocations",
+        {"invoice_id": draft_id, "amount": "6000.00"},
+    )
+    assert over_invoice.status_code == 400
+
+    invoice_two = await issue_invoice_for(client, base, structure["id"])
+    small_payment = await record_payment(
+        client,
+        base,
+        method["id"],
+        amount="1000.00",
+        reference="PAY-VALID-2",
+    )
+    assert small_payment.status_code == 201, small_payment.text
+    over_payment = await post_json(
+        client,
+        f"/api/v1/payments/{small_payment.json()['id']}/allocations",
+        {"invoice_id": invoice_two["id"], "amount": "2000.00"},
+    )
+    assert over_payment.status_code == 400
+
+    pending = await record_payment(
+        client,
+        base,
+        method["id"],
+        amount="1000.00",
+        reference="PAY-VALID-3",
+    )
+    assert pending.status_code == 201, pending.text
+    pending_row = await db_session.get(Payment, pending.json()["id"])
+    assert pending_row is not None
+    pending_row.status = "PENDING"
+    await db_session.flush()
+    pending_alloc = await post_json(
+        client,
+        f"/api/v1/payments/{pending_row.id}/allocations",
+        {"invoice_id": invoice_two["id"], "amount": "500.00"},
+    )
+    assert pending_alloc.status_code == 409
+
+    partial = await post_json(
+        client,
+        f"/api/v1/payments/{payment_id}/allocations",
+        {"invoice_id": draft_id, "amount": "2000.00"},
+    )
+    assert partial.status_code == 201, partial.text
+
+    too_much_credit = await post_json(
+        client,
+        f"/api/v1/invoices/{draft_id}/adjustments",
+        {"type": "CREDIT", "amount": "4000.00", "reason": "Too much credit"},
+    )
+    assert too_much_credit.status_code == 400
+
+    credit = await post_json(
+        client,
+        f"/api/v1/invoices/{draft_id}/adjustments",
+        {"type": "CREDIT", "amount": "1000.00", "reason": "Valid credit"},
+    )
+    assert credit.status_code == 201, credit.text
+    read = await client.get(f"/api/v1/invoices/{draft_id}")
+    assert read.json()["status"] == "PARTIALLY_PAID"
+    assert money(read.json()["total_amount"]) == Decimal("4000.00")
+    assert money(read.json()["balance"]) == Decimal("2000.00")
+
+    void_partial = await post_json(client, f"/api/v1/invoices/{draft_id}/void")
+    assert void_partial.status_code == 409
+
+    full_payment = await record_payment(
+        client,
+        base,
+        method["id"],
+        amount="5000.00",
+        reference="PAY-VALID-4",
+    )
+    assert full_payment.status_code == 201, full_payment.text
+    paid_alloc = await post_json(
+        client,
+        f"/api/v1/payments/{full_payment.json()['id']}/allocations",
+        {"invoice_id": invoice_two["id"], "amount": "5000.00"},
+    )
+    assert paid_alloc.status_code == 201, paid_alloc.text
+    paid_again = await post_json(
+        client,
+        f"/api/v1/payments/{payment_id}/allocations",
+        {"invoice_id": invoice_two["id"], "amount": "1.00"},
+    )
+    assert paid_again.status_code == 409
+    void_paid = await post_json(client, f"/api/v1/invoices/{invoice_two['id']}/void")
+    assert void_paid.status_code == 409
+
+    void_invoice = await issue_invoice_for(client, base, structure["id"])
+    voided = await post_json(
+        client,
+        f"/api/v1/invoices/{void_invoice['id']}/void",
+    )
+    assert voided.status_code == 200
+    allocate_void = await post_json(
+        client,
+        f"/api/v1/payments/{payment_id}/allocations",
+        {"invoice_id": void_invoice["id"], "amount": "100.00"},
+    )
+    assert allocate_void.status_code == 409
+
+
+async def test_payment_permissions(
+    client: AsyncClient,
+    db_session: AsyncSession,
+) -> None:
+    await login_admin(client, db_session)
+    base = await setup_finance_base(db_session)
+
+    category = await create_category(client)
+    structure = await create_structure(client, base)
+    await add_item(client, structure["id"], category["id"], amount="4000.00")
+    invoice = await issue_invoice_for(client, base, structure["id"])
+    method = await create_method(client)
+
+    await login_role(client, db_session, email="teacher@example.com", role="TEACHER")
+    for url in ("/api/v1/payment-methods", "/api/v1/payments"):
+        assert (await client.get(url)).status_code == 403
+    teacher_record = await record_payment(
+        client,
+        base,
+        method["id"],
+        reference="PAY-TEACHER-1",
+    )
+    assert teacher_record.status_code == 403
+
+    await login_role(
+        client,
+        db_session,
+        email="receptionist@example.com",
+        role="RECEPTIONIST",
+    )
+    assert (await client.get("/api/v1/payments")).status_code == 403
+
+    await login_role(
+        client,
+        db_session,
+        email="accountant@example.com",
+        role="ACCOUNTANT",
+    )
+    accountant_method = await create_method(client, name="Mobile", code="MOBILE")
+    assert accountant_method["code"] == "MOBILE"
+    accountant_payment = await record_payment(
+        client,
+        base,
+        method["id"],
+        amount="1500.00",
+        reference="PAY-ACC-1",
+    )
+    assert accountant_payment.status_code == 201, accountant_payment.text
+    allocated = await post_json(
+        client,
+        f"/api/v1/payments/{accountant_payment.json()['id']}/allocations",
+        {"invoice_id": invoice["id"], "amount": "1500.00"},
+    )
+    assert allocated.status_code == 201, allocated.text
