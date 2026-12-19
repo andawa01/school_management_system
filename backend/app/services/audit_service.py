@@ -72,6 +72,10 @@ ENTITY_FEE_DISCOUNT = "fee_discount"
 ENTITY_INVOICE = "invoice"
 ENTITY_INVOICE_ITEM = "invoice_item"
 ENTITY_INVOICE_ADJUSTMENT = "invoice_adjustment"
+ENTITY_PAYMENT_METHOD = "payment_method"
+ENTITY_PAYMENT = "payment"
+ENTITY_PAYMENT_ALLOCATION = "payment_allocation"
+ENTITY_PAYMENT_TRANSACTION = "payment_transaction"
 
 
 def structure_action(entity_type: str, verb: str) -> str:

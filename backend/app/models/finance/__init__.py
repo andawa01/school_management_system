@@ -9,11 +9,19 @@ from app.models.finance.invoice import (
     InvoiceAdjustment,
     InvoiceItem,
 )
+from app.models.finance.payment import (
+    PAYMENT_STATUSES,
+    Payment,
+    PaymentAllocation,
+    PaymentMethod,
+    PaymentTransaction,
+)
 
 __all__ = [
     "DISCOUNT_TYPES",
     "INVOICE_ADJUSTMENT_TYPES",
     "INVOICE_STATUSES",
+    "PAYMENT_STATUSES",
     "FeeCategory",
     "FeeDiscount",
     "FeeStructure",
@@ -22,4 +30,8 @@ __all__ = [
     "Invoice",
     "InvoiceAdjustment",
     "InvoiceItem",
+    "Payment",
+    "PaymentAllocation",
+    "PaymentMethod",
+    "PaymentTransaction",
 ]

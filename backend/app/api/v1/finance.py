@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import AuthContext, require_permission
 from app.core.database import get_db
-from app.models.finance import Invoice
+from app.models.finance import Invoice, Payment
 from app.schemas.finance import (
     FeeCategoryCreate,
     FeeCategoryResponse,
@@ -27,6 +27,14 @@ from app.schemas.finance import (
     InvoiceCreate,
     InvoiceResponse,
     InvoiceStatus,
+    PaymentAllocationCreate,
+    PaymentAllocationResponse,
+    PaymentCreate,
+    PaymentMethodCreate,
+    PaymentMethodResponse,
+    PaymentMethodUpdate,
+    PaymentResponse,
+    PaymentStatus,
 )
 from app.services import academics_service, audit_service, finance_service
 
@@ -34,6 +42,8 @@ fee_categories_router = APIRouter(prefix="/fee-categories", tags=["finance"])
 fee_structures_router = APIRouter(prefix="/fee-structures", tags=["finance"])
 fee_discounts_router = APIRouter(prefix="/fee-discounts", tags=["finance"])
 invoices_router = APIRouter(prefix="/invoices", tags=["finance"])
+payment_methods_router = APIRouter(prefix="/payment-methods", tags=["finance"])
+payments_router = APIRouter(prefix="/payments", tags=["finance"])
 
 ReadFinance = Annotated[
     AuthContext,
@@ -46,6 +56,14 @@ ManageFees = Annotated[
 CreateInvoices = Annotated[
     AuthContext,
     Depends(require_permission("finance.invoice.create")),
+]
+RecordPayments = Annotated[
+    AuthContext,
+    Depends(require_permission("finance.payment.record")),
+]
+AllocatePayments = Annotated[
+    AuthContext,
+    Depends(require_permission("finance.payment.allocate")),
 ]
 
 
@@ -63,6 +81,15 @@ async def _invoice_out(
     balance = await finance_service.invoice_balance(db, invoice)
     payload = finance_service.invoice_payload(invoice, balance)
     return InvoiceResponse.model_validate(payload)
+
+
+async def _payment_out(
+    db: AsyncSession,
+    payment: Payment,
+) -> PaymentResponse:
+    unallocated = await finance_service.payment_unallocated_amount(db, payment)
+    payload = finance_service.payment_payload(payment, unallocated)
+    return PaymentResponse.model_validate(payload)
 
 
 # --- Fee categories -----------------------------------------------------
@@ -661,3 +688,200 @@ async def add_invoice_adjustment(
 
     await db.commit()
     return InvoiceAdjustmentResponse.model_validate(adjustment)
+
+
+# --- Payment methods ----------------------------------------------------
+
+
+@payment_methods_router.get("", response_model=list[PaymentMethodResponse])
+async def list_payment_methods(
+    context: ReadFinance,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    is_active: Annotated[bool | None, Query()] = None,
+) -> list[PaymentMethodResponse]:
+    methods = await finance_service.list_payment_methods(db, is_active=is_active)
+    return [PaymentMethodResponse.model_validate(item) for item in methods]
+
+
+@payment_methods_router.post(
+    "",
+    response_model=PaymentMethodResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def create_payment_method(
+    payload: PaymentMethodCreate,
+    request: Request,
+    context: RecordPayments,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> PaymentMethodResponse:
+    ip_address, user_agent = _details(request)
+    method = await finance_service.create_payment_method(
+        db,
+        name=payload.name,
+        code=payload.code,
+        is_active=payload.is_active,
+    )
+
+    await audit_service.record_structure_change(
+        db,
+        actor=context.user,
+        ip_address=ip_address,
+        user_agent=user_agent,
+        entity_type=audit_service.ENTITY_PAYMENT_METHOD,
+        verb="created",
+        entity_id=method.id,
+        after=academics_service.snapshot(method),
+    )
+
+    await db.commit()
+    return PaymentMethodResponse.model_validate(method)
+
+
+@payment_methods_router.get("/{method_id}", response_model=PaymentMethodResponse)
+async def read_payment_method(
+    method_id: UUID,
+    context: ReadFinance,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> PaymentMethodResponse:
+    method = await finance_service.get_payment_method(db, method_id)
+    return PaymentMethodResponse.model_validate(method)
+
+
+@payment_methods_router.patch("/{method_id}", response_model=PaymentMethodResponse)
+async def update_payment_method(
+    method_id: UUID,
+    payload: PaymentMethodUpdate,
+    request: Request,
+    context: RecordPayments,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> PaymentMethodResponse:
+    ip_address, user_agent = _details(request)
+    before = await finance_service.get_payment_method(db, method_id)
+    before_data = academics_service.snapshot(before)
+
+    method = await finance_service.update_payment_method(
+        db,
+        method_id,
+        name=payload.name,
+        code=payload.code,
+        is_active=payload.is_active,
+    )
+
+    await audit_service.record_structure_change(
+        db,
+        actor=context.user,
+        ip_address=ip_address,
+        user_agent=user_agent,
+        entity_type=audit_service.ENTITY_PAYMENT_METHOD,
+        verb="updated",
+        entity_id=method.id,
+        before=before_data,
+        after=academics_service.snapshot(method),
+    )
+
+    await db.commit()
+    return PaymentMethodResponse.model_validate(method)
+
+
+# --- Payments -----------------------------------------------------------
+
+
+@payments_router.get("", response_model=list[PaymentResponse])
+async def list_payments(
+    context: ReadFinance,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    student_id: Annotated[UUID | None, Query()] = None,
+    status_filter: Annotated[PaymentStatus | None, Query(alias="status")] = None,
+    payment_method_id: Annotated[UUID | None, Query()] = None,
+) -> list[PaymentResponse]:
+    payments = await finance_service.list_payments(
+        db,
+        student_id=student_id,
+        status=status_filter,
+        payment_method_id=payment_method_id,
+    )
+    return [await _payment_out(db, payment) for payment in payments]
+
+
+@payments_router.post(
+    "",
+    response_model=PaymentResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def create_payment(
+    payload: PaymentCreate,
+    request: Request,
+    context: RecordPayments,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> PaymentResponse:
+    ip_address, user_agent = _details(request)
+    payment = await finance_service.create_payment(
+        db,
+        student_id=payload.student_id,
+        amount=payload.amount,
+        payment_method_id=payload.payment_method_id,
+        transaction_reference=payload.transaction_reference,
+        payment_date=payload.payment_date,
+        payment_reference=payload.payment_reference,
+        actor=context.user,
+    )
+
+    await audit_service.record_structure_change(
+        db,
+        actor=context.user,
+        ip_address=ip_address,
+        user_agent=user_agent,
+        entity_type=audit_service.ENTITY_PAYMENT,
+        verb="created",
+        entity_id=payment.id,
+        after=academics_service.snapshot(payment),
+    )
+
+    await db.commit()
+    return await _payment_out(db, payment)
+
+
+@payments_router.get("/{payment_id}", response_model=PaymentResponse)
+async def read_payment(
+    payment_id: UUID,
+    context: ReadFinance,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> PaymentResponse:
+    payment = await finance_service.get_payment(db, payment_id)
+    return await _payment_out(db, payment)
+
+
+@payments_router.post(
+    "/{payment_id}/allocations",
+    response_model=PaymentAllocationResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def allocate_payment(
+    payment_id: UUID,
+    payload: PaymentAllocationCreate,
+    request: Request,
+    context: AllocatePayments,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> PaymentAllocationResponse:
+    ip_address, user_agent = _details(request)
+    allocation = await finance_service.allocate_payment(
+        db,
+        payment_id,
+        invoice_id=payload.invoice_id,
+        amount=payload.amount,
+        actor=context.user,
+    )
+
+    await audit_service.record_structure_change(
+        db,
+        actor=context.user,
+        ip_address=ip_address,
+        user_agent=user_agent,
+        entity_type=audit_service.ENTITY_PAYMENT_ALLOCATION,
+        verb="created",
+        entity_id=allocation.id,
+        after=academics_service.snapshot(allocation),
+    )
+
+    await db.commit()
+    return PaymentAllocationResponse.model_validate(allocation)

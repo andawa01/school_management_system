@@ -34,6 +34,10 @@ from app.models.finance import (
     Invoice,
     InvoiceAdjustment,
     InvoiceItem,
+    Payment,
+    PaymentAllocation,
+    PaymentMethod,
+    PaymentTransaction,
 )
 from app.models.identity import User
 from app.models.people import Student
@@ -885,14 +889,30 @@ async def create_invoice(
 async def invoice_balance(db: AsyncSession, invoice: Invoice) -> Decimal:
     """The unpaid balance of an invoice.
 
-    A void invoice has no balance. Payment allocations are subtracted in
-    the payment module.
+    A void invoice has no balance. The balance is the invoice total less
+    the valid payments credited to it.
     """
 
     if invoice.status == "VOID":
         return ZERO
 
-    return _money(invoice.total_amount)
+    paid = await _invoice_net_paid(db, invoice.id)
+    balance = _money(invoice.total_amount - paid)
+    return balance if balance > ZERO else ZERO
+
+
+async def _invoice_net_paid(db: AsyncSession, invoice_id: uuid.UUID) -> Decimal:
+    """Valid money credited to an invoice.
+
+    Refunds and reversals will reduce this value in the next finance PR.
+    """
+
+    total = await db.scalar(
+        select(func.coalesce(func.sum(PaymentAllocation.amount_allocated), 0)).where(
+            PaymentAllocation.invoice_id == invoice_id,
+        )
+    )
+    return _money(Decimal(str(total or 0)))
 
 
 async def issue_invoice(
@@ -922,6 +942,9 @@ async def void_invoice(
     if invoice.status not in ("DRAFT", "ISSUED", "OVERDUE"):
         raise ConflictError("Only unpaid draft or issued invoices can be voided.")
 
+    if await _invoice_net_paid(db, invoice_id) > ZERO:
+        raise ConflictError("An invoice with payments cannot be voided.")
+
     invoice.status = "VOID"
     await db.flush()
     return await _reload_invoice(db, invoice.id)
@@ -938,7 +961,7 @@ async def add_invoice_adjustment(
 ) -> InvoiceAdjustment:
     invoice = await _lock_invoice(db, invoice_id)
 
-    if invoice.status not in ("DRAFT", "ISSUED", "OVERDUE"):
+    if invoice.status not in ("DRAFT", "ISSUED", "OVERDUE", "PARTIALLY_PAID"):
         raise ConflictError("Adjustments are not allowed for this invoice status.")
 
     clean_amount = _validate_money(amount)
@@ -947,6 +970,8 @@ async def add_invoice_adjustment(
     if clean_reason is None:
         raise BadRequestError("The adjustment reason is required.")
 
+    paid = await _invoice_net_paid(db, invoice_id)
+
     if adjustment_type == "ADDITIONAL_CHARGE":
         new_total = _money(invoice.total_amount + clean_amount)
     else:
@@ -954,6 +979,12 @@ async def add_invoice_adjustment(
 
     if new_total < ZERO:
         raise BadRequestError("The adjustment would make the invoice total negative.")
+
+    if new_total < paid:
+        raise BadRequestError(
+            "The adjustment would make the invoice total lower than the amount "
+            "already paid.",
+        )
 
     adjustment = InvoiceAdjustment(
         invoice_id=invoice_id,
@@ -966,6 +997,10 @@ async def add_invoice_adjustment(
     )
     db.add(adjustment)
     invoice.total_amount = new_total
+
+    if paid > ZERO:
+        invoice.status = "PAID" if paid >= new_total else "PARTIALLY_PAID"
+
     await db.flush()
     await db.refresh(adjustment)
     return adjustment
@@ -995,4 +1030,353 @@ def invoice_payload(
         "adjustments": invoice.adjustments,
         "created_at": invoice.created_at,
         "updated_at": invoice.updated_at,
+    }
+
+
+# --- Payment methods ----------------------------------------------------
+
+
+async def get_payment_method(
+    db: AsyncSession,
+    method_id: uuid.UUID,
+) -> PaymentMethod:
+    method = await db.get(PaymentMethod, method_id)
+
+    if method is None:
+        raise NotFoundError("The payment method does not exist.")
+
+    return method
+
+
+async def list_payment_methods(
+    db: AsyncSession,
+    *,
+    is_active: bool | None = None,
+) -> list[PaymentMethod]:
+    statement = select(PaymentMethod)
+
+    if is_active is not None:
+        statement = statement.where(PaymentMethod.is_active == is_active)
+
+    statement = statement.order_by(PaymentMethod.name)
+    rows = await db.execute(statement)
+    return list(rows.scalars())
+
+
+async def _duplicate_method_code(
+    db: AsyncSession,
+    *,
+    code: str,
+    exclude_id: uuid.UUID | None = None,
+) -> bool:
+    statement = select(PaymentMethod.id).where(
+        func.lower(PaymentMethod.code) == code.lower(),
+    )
+    if exclude_id is not None:
+        statement = statement.where(PaymentMethod.id != exclude_id)
+    return (await db.execute(statement.limit(1))).scalar_one_or_none() is not None
+
+
+async def create_payment_method(
+    db: AsyncSession,
+    *,
+    name: str,
+    code: str,
+    is_active: bool,
+) -> PaymentMethod:
+    clean_name = name.strip()
+    clean_code = code.strip()
+    if not clean_name:
+        raise BadRequestError("The payment method name is required.")
+    if not clean_code:
+        raise BadRequestError("The payment method code is required.")
+
+    if await _duplicate_method_code(db, code=clean_code):
+        raise ConflictError("A payment method with this code already exists.")
+
+    method = PaymentMethod(
+        name=clean_name,
+        code=clean_code,
+        is_active=is_active,
+    )
+    db.add(method)
+    await db.flush()
+    await db.refresh(method)
+    return method
+
+
+async def update_payment_method(
+    db: AsyncSession,
+    method_id: uuid.UUID,
+    *,
+    name: str | None = None,
+    code: str | None = None,
+    is_active: bool | None = None,
+) -> PaymentMethod:
+    method = await get_payment_method(db, method_id)
+
+    if name is not None:
+        clean_name = name.strip()
+        if not clean_name:
+            raise BadRequestError("The payment method name is required.")
+        method.name = clean_name
+
+    if code is not None:
+        clean_code = code.strip()
+        if not clean_code:
+            raise BadRequestError("The payment method code is required.")
+        if await _duplicate_method_code(db, code=clean_code, exclude_id=method_id):
+            raise ConflictError("A payment method with this code already exists.")
+        method.code = clean_code
+
+    if is_active is not None:
+        method.is_active = is_active
+
+    await db.flush()
+    await db.refresh(method)
+    return method
+
+
+# --- Payments -----------------------------------------------------------
+
+
+async def _reload_payment(db: AsyncSession, payment_id: uuid.UUID) -> Payment:
+    result = await db.execute(
+        select(Payment)
+        .options(selectinload(Payment.allocations))
+        .where(Payment.id == payment_id)
+    )
+    payment = result.scalar_one_or_none()
+
+    if payment is None:
+        raise NotFoundError("The payment does not exist.")
+
+    return payment
+
+
+async def get_payment(db: AsyncSession, payment_id: uuid.UUID) -> Payment:
+    return await _reload_payment(db, payment_id)
+
+
+async def _lock_payment(db: AsyncSession, payment_id: uuid.UUID) -> Payment:
+    result = await db.execute(
+        select(Payment)
+        .options(selectinload(Payment.allocations))
+        .where(Payment.id == payment_id)
+        .with_for_update()
+    )
+    payment = result.scalar_one_or_none()
+
+    if payment is None:
+        raise NotFoundError("The payment does not exist.")
+
+    return payment
+
+
+async def list_payments(
+    db: AsyncSession,
+    *,
+    student_id: uuid.UUID | None = None,
+    status: str | None = None,
+    payment_method_id: uuid.UUID | None = None,
+) -> list[Payment]:
+    statement = select(Payment).options(selectinload(Payment.allocations))
+
+    if student_id is not None:
+        statement = statement.where(Payment.student_id == student_id)
+
+    if status is not None:
+        statement = statement.where(Payment.status == status)
+
+    if payment_method_id is not None:
+        statement = statement.where(
+            Payment.payment_method_id == payment_method_id,
+        )
+
+    statement = statement.order_by(Payment.created_at.desc())
+    rows = await db.execute(statement)
+    return list(rows.scalars())
+
+
+async def _duplicate_payment_reference(
+    db: AsyncSession,
+    *,
+    reference: str,
+) -> bool:
+    statement = select(Payment.id).where(
+        func.lower(Payment.payment_reference) == reference.lower(),
+    )
+    return (await db.execute(statement.limit(1))).scalar_one_or_none() is not None
+
+
+async def create_payment(
+    db: AsyncSession,
+    *,
+    student_id: uuid.UUID,
+    amount: Decimal,
+    payment_method_id: uuid.UUID,
+    transaction_reference: str | None,
+    payment_date: date,
+    payment_reference: str,
+    actor: User,
+) -> Payment:
+    student = await db.get(Student, student_id)
+    if student is None:
+        raise NotFoundError("The student does not exist.")
+
+    method = await get_payment_method(db, payment_method_id)
+    if not method.is_active:
+        raise BadRequestError("The payment method is not active.")
+
+    clean_amount = _validate_money(amount)
+
+    clean_reference = payment_reference.strip()
+    if not clean_reference:
+        raise BadRequestError("The payment reference is required.")
+
+    if await _duplicate_payment_reference(db, reference=clean_reference):
+        raise ConflictError("This payment reference is already used.")
+
+    now = datetime.now(UTC)
+    receipt_number = await _next_number(
+        db,
+        kind="receipt",
+        year=payment_date.year,
+        prefix="RCP",
+    )
+
+    payment = Payment(
+        student_id=student_id,
+        payment_reference=clean_reference,
+        amount=clean_amount,
+        payment_method_id=payment_method_id,
+        transaction_reference=_clean_text(transaction_reference),
+        payment_date=payment_date,
+        recorded_by=actor.id,
+        status="COMPLETED",
+        receipt_number=receipt_number,
+        receipt_issued_at=now,
+    )
+    db.add(payment)
+    await db.flush()
+
+    db.add(
+        PaymentTransaction(
+            payment_id=payment.id,
+            provider="MANUAL",
+            provider_reference=clean_reference,
+            idempotency_key=f"manual-payment:{payment.id}",
+            transaction_status="COMPLETED",
+            response_metadata={"source": "manual"},
+        )
+    )
+    await db.flush()
+    return await _reload_payment(db, payment.id)
+
+
+async def _payment_allocated_total(
+    db: AsyncSession,
+    payment_id: uuid.UUID,
+) -> Decimal:
+    """Money already allocated from a payment."""
+
+    total = await db.scalar(
+        select(func.coalesce(func.sum(PaymentAllocation.amount_allocated), 0)).where(
+            PaymentAllocation.payment_id == payment_id,
+        )
+    )
+    return _money(Decimal(str(total or 0)))
+
+
+async def payment_unallocated_amount(
+    db: AsyncSession,
+    payment: Payment,
+) -> Decimal:
+    """The part of a payment that is not allocated to an invoice."""
+
+    allocated = await _payment_allocated_total(db, payment.id)
+    available = _money(payment.amount - allocated)
+    return available if available > ZERO else ZERO
+
+
+async def allocate_payment(
+    db: AsyncSession,
+    payment_id: uuid.UUID,
+    *,
+    invoice_id: uuid.UUID,
+    amount: Decimal,
+    actor: User,
+) -> PaymentAllocation:
+    payment = await _lock_payment(db, payment_id)
+
+    if payment.status != "COMPLETED":
+        raise ConflictError("Only a completed payment can be allocated.")
+
+    result = await db.execute(
+        select(Invoice).where(Invoice.id == invoice_id).with_for_update()
+    )
+    invoice = result.scalar_one_or_none()
+    if invoice is None:
+        raise NotFoundError("The invoice does not exist.")
+
+    if payment.student_id != invoice.student_id:
+        raise BadRequestError(
+            "The payment and invoice must belong to the same student.",
+        )
+
+    if invoice.status not in ("ISSUED", "PARTIALLY_PAID", "OVERDUE"):
+        raise ConflictError(
+            "The invoice cannot receive allocations in its current status.",
+        )
+
+    clean_amount = _validate_money(amount)
+
+    available = await payment_unallocated_amount(db, payment)
+    if clean_amount > available:
+        raise BadRequestError(
+            "The allocation exceeds the payment's remaining available amount.",
+        )
+
+    paid = await _invoice_net_paid(db, invoice.id)
+    invoice_balance_amount = _money(invoice.total_amount - paid)
+    if clean_amount > invoice_balance_amount:
+        raise BadRequestError("The allocation exceeds the invoice balance.")
+
+    allocation = PaymentAllocation(
+        payment_id=payment_id,
+        invoice_id=invoice_id,
+        amount_allocated=clean_amount,
+    )
+    db.add(allocation)
+
+    new_paid = _money(paid + clean_amount)
+    invoice.status = "PAID" if new_paid >= invoice.total_amount else "PARTIALLY_PAID"
+
+    await db.flush()
+    await db.refresh(allocation)
+    return allocation
+
+
+def payment_payload(
+    payment: Payment,
+    unallocated_amount: Decimal,
+) -> dict[str, Any]:
+    """Payment columns plus the derived available amount, for responses."""
+
+    return {
+        "id": payment.id,
+        "student_id": payment.student_id,
+        "payment_reference": payment.payment_reference,
+        "amount": payment.amount,
+        "payment_method_id": payment.payment_method_id,
+        "transaction_reference": payment.transaction_reference,
+        "payment_date": payment.payment_date,
+        "recorded_by": payment.recorded_by,
+        "status": payment.status,
+        "receipt_number": payment.receipt_number,
+        "receipt_issued_at": payment.receipt_issued_at,
+        "unallocated_amount": unallocated_amount,
+        "allocations": payment.allocations,
+        "created_at": payment.created_at,
+        "updated_at": payment.updated_at,
     }
