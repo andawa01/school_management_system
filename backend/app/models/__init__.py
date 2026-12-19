@@ -7,6 +7,14 @@ from app.models.academics import (
     Room,
     Subject,
 )
+from app.models.assessment import (
+    Assessment,
+    ExamResult,
+    GradingScale,
+    GradingScaleLevel,
+    ResultCorrectionRequest,
+    ResultRevision,
+)
 from app.models.attendance import (
     AttendanceCorrectionRequest,
     AttendanceRecord,
@@ -103,4 +111,10 @@ __all__ = [
     "AttendanceSession",
     "AttendanceRecord",
     "AttendanceCorrectionRequest",
+    "GradingScale",
+    "GradingScaleLevel",
+    "Assessment",
+    "ExamResult",
+    "ResultCorrectionRequest",
+    "ResultRevision",
 ]

@@ -522,38 +522,38 @@ Teachers can record attendance for assigned classes. Submitted corrections requi
 
 ### P8.1 — Grading
 
-- [ ] Create `grading_scales`.
-- [ ] Create `grading_scale_levels`.
-- [ ] Implement versioned grading scales.
-- [ ] Validate grading ranges.
-- [ ] Prevent overlapping grade ranges.
-- [ ] Preserve grading versions used by published results.
+- [x] Create `grading_scales`.
+- [x] Create `grading_scale_levels`.
+- [x] Implement versioned grading scales.
+- [x] Validate grading ranges.
+- [x] Prevent overlapping grade ranges.
+- [x] Preserve grading versions used by published results.
 
 ### P8.2 — Assessments
 
-- [ ] Create `assessments`.
-- [ ] Create class/subject/term assessment workflow.
-- [ ] Separate operational and result workflow statuses.
-- [ ] Implement assessment creation and editing.
-- [ ] Validate maximum marks and assessment dates.
-- [ ] Enforce teacher class/subject assignment permissions.
+- [x] Create `assessments`.
+- [x] Create class/subject/term assessment workflow.
+- [x] Separate operational and result workflow statuses.
+- [x] Implement assessment creation and editing.
+- [x] Validate maximum marks and assessment dates.
+- [x] Enforce teacher class/subject assignment permissions.
 
 ### P8.3 — Results
 
-- [ ] Create `exam_results`.
-- [ ] Enforce unique assessment/student result.
-- [ ] Validate marks.
-- [ ] Calculate grades server-side.
-- [ ] Store grade and points snapshots.
-- [ ] Implement result entry.
-- [ ] Implement teacher submission.
-- [ ] Implement administrator/head-teacher review.
-- [ ] Implement return-for-correction workflow.
-- [ ] Implement approval and publication.
-- [ ] Create `result_correction_requests`.
-- [ ] Create immutable result revision history.
-- [ ] Prevent silent published-result changes.
-- [ ] Implement published-results reporting.
+- [x] Create `exam_results`.
+- [x] Enforce unique assessment/student result.
+- [x] Validate marks.
+- [x] Calculate grades server-side.
+- [x] Store grade and points snapshots.
+- [x] Implement result entry.
+- [x] Implement teacher submission.
+- [x] Implement administrator/head-teacher review.
+- [x] Implement return-for-correction workflow.
+- [x] Implement approval and publication.
+- [x] Create `result_correction_requests`.
+- [x] Create immutable result revision history.
+- [x] Prevent silent published-result changes.
+- [x] Implement published-results reporting.
 
 ### PRs
 
@@ -1017,8 +1017,8 @@ Update this table as implementation progresses.
 | P4 | People management | | | ☑ |
 | P5 | Enrollment | feature/enrollment | #15 | ☑ |
 | P6 | Timetable | feature/timetable | #16 | ☑ |
-| P7 | Attendance | feature/attendance | — | ◐ |
-| P8 | Assessments and results | | | ☐ |
+| P7 | Attendance | feature/attendance | #17 | ☑ |
+| P8 | Assessments and results | feature/assessments | — | ◐ |
 | P9 | Finance | | | ☐ |
 | P10 | Communications | | | ☐ |
 | P11 | Reports and exports | | | ☐ |
