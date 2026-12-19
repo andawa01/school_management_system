@@ -3,7 +3,7 @@
 > **Status:** Build Plan v2.0 — Approved Design  
 > **Companion:** `docs/architecture/architecture.md`  
 > **Purpose:** Single source of truth for what we build, in what order, and how we ship it.  
-> **Progress:** P0 and P1 complete. P2 complete. P3 complete. P4 complete. P5 complete. P6 in review.  
+> **Progress:** P0 and P1 complete. P2 complete. P3 complete. P4 complete. P5 complete. P6 complete. P7 in review.  
 > **Last updated:** 13 December 2026
 
 **How to read the checkboxes:** `[x]` means done and merged into `develop`. `[ ]` means not done. A tick with a note means done with the stated limit.
@@ -490,21 +490,21 @@ Administrators can manage timetables without teacher, class or room conflicts. T
 
 ### Tasks
 
-- [ ] Create `attendance_sessions`.
-- [ ] Create `attendance_records`.
-- [ ] Create `attendance_correction_requests`.
-- [ ] Enforce one full-day session per class/date.
-- [ ] Enforce one attendance record per student/session.
-- [ ] Validate student placement on attendance date.
-- [ ] Implement bulk attendance entry.
-- [ ] Implement OPEN, SUBMITTED and LOCKED workflow.
-- [ ] Allow authorized teachers to mark attendance.
-- [ ] Allow corrections while session is open.
-- [ ] Implement correction requests after submission.
-- [ ] Require authorized SCHOOL_ADMIN or HEAD_TEACHER review.
-- [ ] Prevent ordinary edits to locked sessions.
-- [ ] Preserve correction history.
-- [ ] Implement attendance summaries and reports.
+- [x] Create `attendance_sessions`.
+- [x] Create `attendance_records`.
+- [x] Create `attendance_correction_requests`.
+- [x] Enforce one full-day session per class/date. _(Unique class, date and type.)_
+- [x] Enforce one attendance record per student/session.
+- [x] Validate student placement on attendance date. _(Class placement must cover the date.)_
+- [x] Implement bulk attendance entry. _(Saves multiple records in one request.)_
+- [x] Implement OPEN, SUBMITTED and LOCKED workflow.
+- [x] Allow authorized teachers to mark attendance. _(Class teacher or subject teacher of the class on the date.)_
+- [x] Allow corrections while session is open. _(Direct record edits while OPEN.)_
+- [x] Implement correction requests after submission.
+- [x] Require authorized SCHOOL_ADMIN or HEAD_TEACHER review.
+- [x] Prevent ordinary edits to locked sessions.
+- [x] Preserve correction history. _(Old and proposed values stay on the request.)_
+- [x] Implement attendance summaries and reports. _(Counts and rate per student from submitted and locked sessions.)_
 
 ### PR
 
@@ -1016,8 +1016,8 @@ Update this table as implementation progresses.
 | P4.4 | Documents | feature/documents | #14 | ☑ |
 | P4 | People management | | | ☑ |
 | P5 | Enrollment | feature/enrollment | #15 | ☑ |
-| P6 | Timetable | feature/timetable | — | ◐ |
-| P7 | Attendance | | | ☐ |
+| P6 | Timetable | feature/timetable | #16 | ☑ |
+| P7 | Attendance | feature/attendance | — | ◐ |
 | P8 | Assessments and results | | | ☐ |
 | P9 | Finance | | | ☐ |
 | P10 | Communications | | | ☐ |

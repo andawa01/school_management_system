@@ -56,6 +56,9 @@ ENTITY_CLASS_TEACHER_ASSIGNMENT = "class_teacher_assignment"
 ENTITY_PROMOTION_DECISION = "promotion_decision"
 ENTITY_CLASS_SUBJECT_ASSIGNMENT = "class_subject_assignment"
 ENTITY_TIMETABLE_SLOT = "timetable_slot"
+ENTITY_ATTENDANCE_SESSION = "attendance_session"
+ENTITY_ATTENDANCE_RECORD = "attendance_record"
+ENTITY_ATTENDANCE_CORRECTION = "attendance_correction_request"
 
 
 def structure_action(entity_type: str, verb: str) -> str:
