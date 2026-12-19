@@ -59,6 +59,12 @@ ENTITY_TIMETABLE_SLOT = "timetable_slot"
 ENTITY_ATTENDANCE_SESSION = "attendance_session"
 ENTITY_ATTENDANCE_RECORD = "attendance_record"
 ENTITY_ATTENDANCE_CORRECTION = "attendance_correction_request"
+ENTITY_GRADING_SCALE = "grading_scale"
+ENTITY_GRADING_SCALE_LEVEL = "grading_scale_level"
+ENTITY_ASSESSMENT = "assessment"
+ENTITY_EXAM_RESULT = "exam_result"
+ENTITY_RESULT_CORRECTION = "result_correction_request"
+ENTITY_RESULT_REVISION = "result_revision"
 
 
 def structure_action(entity_type: str, verb: str) -> str:

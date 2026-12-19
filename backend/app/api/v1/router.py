@@ -3,6 +3,7 @@ from fastapi import APIRouter
 from app.api.v1 import (
     academic_catalog,
     academic_years,
+    assessments,
     attendance,
     audit_logs,
     auth,
@@ -45,3 +46,6 @@ api_router.include_router(enrollment.class_teachers_router)
 api_router.include_router(enrollment.promotions_router)
 api_router.include_router(timetable.router)
 api_router.include_router(attendance.router)
+api_router.include_router(assessments.grading_scales_router)
+api_router.include_router(assessments.assessments_router)
+api_router.include_router(assessments.results_router)
