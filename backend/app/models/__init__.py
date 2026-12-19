@@ -33,6 +33,18 @@ from app.models.enrollment import (
     PromotionDecision,
 )
 
+# Import finance models.
+from app.models.finance import (
+    FeeCategory,
+    FeeDiscount,
+    FeeStructure,
+    FeeStructureItem,
+    FinanceCounter,
+    Invoice,
+    InvoiceAdjustment,
+    InvoiceItem,
+)
+
 # Import identity models.
 from app.models.identity import (
     Permission,
@@ -117,4 +129,12 @@ __all__ = [
     "ExamResult",
     "ResultCorrectionRequest",
     "ResultRevision",
+    "FeeCategory",
+    "FeeDiscount",
+    "FeeStructure",
+    "FeeStructureItem",
+    "FinanceCounter",
+    "Invoice",
+    "InvoiceAdjustment",
+    "InvoiceItem",
 ]

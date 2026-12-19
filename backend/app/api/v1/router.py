@@ -9,6 +9,7 @@ from app.api.v1 import (
     auth,
     documents,
     enrollment,
+    finance,
     guardians,
     health,
     mfa,
@@ -49,3 +50,7 @@ api_router.include_router(attendance.router)
 api_router.include_router(assessments.grading_scales_router)
 api_router.include_router(assessments.assessments_router)
 api_router.include_router(assessments.results_router)
+api_router.include_router(finance.fee_categories_router)
+api_router.include_router(finance.fee_structures_router)
+api_router.include_router(finance.fee_discounts_router)
+api_router.include_router(finance.invoices_router)

@@ -1,0 +1,855 @@
+from datetime import date, timedelta
+from decimal import Decimal
+from typing import Any
+from uuid import uuid4
+
+from httpx import AsyncClient
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core import mfa as mfa_core
+from app.core.config import settings as app_settings
+from app.db.seed import seed_identity
+from app.models.academics import (
+    AcademicTerm,
+    AcademicYear,
+    ClassSection,
+    GradeLevel,
+)
+from app.models.enrollment import ClassPlacement, Enrollment
+from app.models.identity import Person, User
+from app.models.people import Student
+from app.services import identity_service, mfa_service
+
+PASSWORD = "correct-horse-battery"
+ADMIN_EMAIL = "admin@example.com"
+CSRF_HEADER = app_settings.CSRF_HEADER_NAME
+ADMIN_TOTP_SECRET: str | None = None
+
+TODAY = date.today()
+YEAR_START = TODAY - timedelta(days=180)
+YEAR_END = TODAY + timedelta(days=180)
+TERM_START = TODAY - timedelta(days=90)
+TERM_END = TODAY + timedelta(days=90)
+
+
+def csrf_headers(client: AsyncClient) -> dict[str, str]:
+    return {CSRF_HEADER: client.cookies.get(app_settings.CSRF_COOKIE_NAME) or ""}
+
+
+async def post_json(
+    client: AsyncClient,
+    url: str,
+    payload: Any | None = None,
+) -> Any:
+    return await client.post(url, json=payload, headers=csrf_headers(client))
+
+
+async def patch_json(client: AsyncClient, url: str, payload: Any) -> Any:
+    return await client.patch(url, json=payload, headers=csrf_headers(client))
+
+
+async def delete_request(client: AsyncClient, url: str) -> Any:
+    return await client.delete(url, headers=csrf_headers(client))
+
+
+async def create_account(
+    db_session: AsyncSession,
+    *,
+    email: str,
+    role: str,
+) -> User:
+    await seed_identity(db_session)
+    user = await identity_service.create_user(
+        db_session,
+        email=email,
+        password=PASSWORD,
+        role_name=role,
+    )
+    await db_session.commit()
+    return user
+
+
+async def login_admin(client: AsyncClient, db_session: AsyncSession) -> User:
+    admin = await create_account(db_session, email=ADMIN_EMAIL, role="SCHOOL_ADMIN")
+    enrollment = await mfa_service.start_enrollment(db_session, admin)
+    await mfa_service.confirm_enrollment(
+        db_session,
+        admin,
+        mfa_core.current_totp(enrollment.secret),
+    )
+    await db_session.commit()
+
+    global ADMIN_TOTP_SECRET
+    ADMIN_TOTP_SECRET = enrollment.secret
+
+    body = (
+        await client.post(
+            "/api/v1/auth/login",
+            json={"email": ADMIN_EMAIL, "password": PASSWORD},
+        )
+    ).json()
+
+    verify = await client.post(
+        "/api/v1/auth/mfa/verify",
+        json={
+            "challenge_token": body["challenge_token"],
+            "code": mfa_core.current_totp(enrollment.secret),
+        },
+    )
+    assert verify.status_code == 200, verify.text
+    return admin
+
+
+async def login_role(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    *,
+    email: str,
+    role: str,
+) -> User:
+    user = await create_account(db_session, email=email, role=role)
+    response = await client.post(
+        "/api/v1/auth/login",
+        json={"email": email, "password": PASSWORD},
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["status"] == "authenticated", response.text
+    return user
+
+
+async def setup_finance_base(db_session: AsyncSession) -> dict[str, Any]:
+    year = AcademicYear(
+        name=f"{TODAY.year}",
+        start_date=YEAR_START,
+        end_date=YEAR_END,
+        status="ACTIVE",
+        is_current=True,
+    )
+    db_session.add(year)
+    await db_session.flush()
+
+    term1 = AcademicTerm(
+        academic_year_id=year.id,
+        term_number=1,
+        name="Term 1",
+        start_date=TERM_START,
+        end_date=TERM_END,
+        status="ACTIVE",
+    )
+    term2 = AcademicTerm(
+        academic_year_id=year.id,
+        term_number=2,
+        name="Term 2",
+        start_date=TERM_END + timedelta(days=1),
+        end_date=YEAR_END,
+        status="PLANNED",
+    )
+    grade1 = GradeLevel(name="Grade 1", code="G1", sequence=1)
+    grade2 = GradeLevel(name="Grade 2", code="G2", sequence=2)
+    db_session.add_all([term1, term2, grade1, grade2])
+    await db_session.flush()
+
+    section = ClassSection(
+        grade_level_id=grade1.id,
+        code="G1A",
+        name="Grade 1 Blue",
+        is_active=True,
+    )
+    db_session.add(section)
+    await db_session.flush()
+
+    student = await create_student(db_session)
+    enrollment = await enroll_student(
+        db_session,
+        student=student,
+        year=year,
+        section=section,
+    )
+
+    other_year = AcademicYear(
+        name=f"{TODAY.year - 1}",
+        start_date=YEAR_START - timedelta(days=365),
+        end_date=YEAR_END - timedelta(days=365),
+        status="CLOSED",
+        is_current=False,
+    )
+    db_session.add(other_year)
+    await db_session.flush()
+    other_term = AcademicTerm(
+        academic_year_id=other_year.id,
+        term_number=1,
+        name="Term 1",
+        start_date=YEAR_START - timedelta(days=365),
+        end_date=YEAR_END - timedelta(days=365),
+        status="CLOSED",
+    )
+    db_session.add(other_term)
+    await db_session.flush()
+
+    return {
+        "year": year,
+        "term1": term1,
+        "term2": term2,
+        "grade1": grade1,
+        "grade2": grade2,
+        "section": section,
+        "student": student,
+        "enrollment": enrollment,
+        "other_year": other_year,
+        "other_term": other_term,
+    }
+
+
+async def create_student(db_session: AsyncSession) -> Student:
+    person = Person(first_name="Amina", last_name="Otieno")
+    db_session.add(person)
+    await db_session.flush()
+
+    student = Student(
+        person_id=person.id,
+        admission_number=f"ADM-{uuid4().hex[:8]}",
+        admission_date=YEAR_START,
+        status="ACTIVE",
+    )
+    db_session.add(student)
+    await db_session.flush()
+    return student
+
+
+async def enroll_student(
+    db_session: AsyncSession,
+    *,
+    student: Student,
+    year: AcademicYear,
+    section: ClassSection,
+    status: str = "ENROLLED",
+) -> Enrollment:
+    enrollment = Enrollment(
+        student_id=student.id,
+        academic_year_id=year.id,
+        enrollment_date=YEAR_START,
+        status=status,
+    )
+    db_session.add(enrollment)
+    await db_session.flush()
+
+    db_session.add(
+        ClassPlacement(
+            enrollment_id=enrollment.id,
+            class_section_id=section.id,
+            start_date=YEAR_START,
+            end_date=None,
+            reason="INITIAL_PLACEMENT",
+        )
+    )
+    await db_session.flush()
+    return enrollment
+
+
+async def create_category(client: AsyncClient, name: str = "Tuition") -> Any:
+    response = await post_json(client, "/api/v1/fee-categories", {"name": name})
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+async def create_structure(
+    client: AsyncClient,
+    base: dict[str, Any],
+    *,
+    name: str = "Grade 1 Fees",
+    grade_key: str = "grade1",
+) -> Any:
+    response = await post_json(
+        client,
+        "/api/v1/fee-structures",
+        {
+            "academic_year_id": str(base["year"].id),
+            "grade_level_id": str(base[grade_key].id),
+            "name": name,
+        },
+    )
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+async def add_item(
+    client: AsyncClient,
+    structure_id: str,
+    category_id: str,
+    *,
+    description: str = "Tuition",
+    amount: str = "10000.00",
+    academic_term_id: str | None = None,
+) -> Any:
+    response = await post_json(
+        client,
+        f"/api/v1/fee-structures/{structure_id}/items",
+        {
+            "fee_category_id": category_id,
+            "academic_term_id": academic_term_id,
+            "description": description,
+            "amount": amount,
+        },
+    )
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+async def create_invoice(
+    client: AsyncClient,
+    base: dict[str, Any],
+    structure_id: str,
+    *,
+    term_id: str | None = None,
+    issue_date: date | None = None,
+    due_date: date | None = None,
+) -> Any:
+    issue = issue_date or TODAY
+    due = due_date or (issue + timedelta(days=30))
+    return await post_json(
+        client,
+        "/api/v1/invoices",
+        {
+            "student_id": str(base["student"].id),
+            "enrollment_id": str(base["enrollment"].id),
+            "fee_structure_id": structure_id,
+            "academic_term_id": term_id,
+            "issue_date": issue.isoformat(),
+            "due_date": due.isoformat(),
+        },
+    )
+
+
+def money(value: Any) -> Decimal:
+    return Decimal(str(value))
+
+
+async def test_fee_categories_and_structures(
+    client: AsyncClient,
+    db_session: AsyncSession,
+) -> None:
+    await login_admin(client, db_session)
+    base = await setup_finance_base(db_session)
+
+    category = await create_category(client, "Tuition")
+    assert category["name"] == "Tuition"
+    assert category["is_active"] is True
+
+    duplicate = await post_json(client, "/api/v1/fee-categories", {"name": "tuition"})
+    assert duplicate.status_code == 409
+
+    bad_name = await post_json(client, "/api/v1/fee-categories", {"name": "  "})
+    assert bad_name.status_code == 400
+
+    structure = await create_structure(client, base)
+    duplicate_structure = await post_json(
+        client,
+        "/api/v1/fee-structures",
+        {
+            "academic_year_id": str(base["year"].id),
+            "grade_level_id": str(base["grade1"].id),
+            "name": "grade 1 fees",
+        },
+    )
+    assert duplicate_structure.status_code == 409
+
+    annual = await add_item(client, structure["id"], category["id"])
+    assert money(annual["amount"]) == Decimal("10000.00")
+    assert annual["academic_term_id"] is None
+
+    term_item = await add_item(
+        client,
+        structure["id"],
+        category["id"],
+        description="Term 1 Tuition",
+        amount="2500.50",
+        academic_term_id=str(base["term1"].id),
+    )
+    assert money(term_item["amount"]) == Decimal("2500.50")
+
+    wrong_term = await post_json(
+        client,
+        f"/api/v1/fee-structures/{structure['id']}/items",
+        {
+            "fee_category_id": category["id"],
+            "academic_term_id": str(base["other_term"].id),
+            "description": "Wrong term",
+            "amount": "100.00",
+        },
+    )
+    assert wrong_term.status_code == 400
+
+    zero_amount = await post_json(
+        client,
+        f"/api/v1/fee-structures/{structure['id']}/items",
+        {
+            "fee_category_id": category["id"],
+            "description": "Free",
+            "amount": "0.00",
+        },
+    )
+    assert zero_amount.status_code == 422
+
+    update = await patch_json(
+        client,
+        f"/api/v1/fee-structures/{structure['id']}/items/{annual['id']}",
+        {"amount": "12000.00"},
+    )
+    assert update.status_code == 200, update.text
+    assert money(update.json()["amount"]) == Decimal("12000.00")
+
+    read = await client.get(f"/api/v1/fee-structures/{structure['id']}")
+    assert read.status_code == 200
+    assert len(read.json()["items"]) == 2
+
+    deleted = await delete_request(
+        client,
+        f"/api/v1/fee-structures/{structure['id']}/items/{term_item['id']}",
+    )
+    assert deleted.status_code == 204
+
+    read = await client.get(f"/api/v1/fee-structures/{structure['id']}")
+    assert len(read.json()["items"]) == 1
+
+
+async def test_fee_discount_validation(
+    client: AsyncClient,
+    db_session: AsyncSession,
+) -> None:
+    await login_admin(client, db_session)
+    base = await setup_finance_base(db_session)
+
+    too_high = await post_json(
+        client,
+        "/api/v1/fee-discounts",
+        {
+            "student_id": str(base["student"].id),
+            "discount_type": "PERCENTAGE",
+            "discount_value": "120.00",
+            "reason": "Staff child",
+        },
+    )
+    assert too_high.status_code == 400
+
+    valid = await post_json(
+        client,
+        "/api/v1/fee-discounts",
+        {
+            "student_id": str(base["student"].id),
+            "discount_type": "PERCENTAGE",
+            "discount_value": "10.00",
+            "reason": "Staff child",
+            "academic_year_id": str(base["year"].id),
+        },
+    )
+    assert valid.status_code == 201, valid.text
+    body = valid.json()
+    assert body["approved_by"] is not None
+    assert body["approved_at"] is not None
+    assert money(body["discount_value"]) == Decimal("10.00")
+
+    fixed = await post_json(
+        client,
+        "/api/v1/fee-discounts",
+        {
+            "student_id": str(base["student"].id),
+            "discount_type": "FIXED_AMOUNT",
+            "discount_value": "750.00",
+            "reason": "Bursary",
+            "academic_year_id": str(base["year"].id),
+            "academic_term_id": str(base["term1"].id),
+        },
+    )
+    assert fixed.status_code == 201, fixed.text
+
+    mismatch = await post_json(
+        client,
+        "/api/v1/fee-discounts",
+        {
+            "student_id": str(base["student"].id),
+            "discount_type": "FIXED_AMOUNT",
+            "discount_value": "500.00",
+            "reason": "Bursary",
+            "academic_year_id": str(base["year"].id),
+            "academic_term_id": str(base["other_term"].id),
+        },
+    )
+    assert mismatch.status_code == 400
+
+    no_reason = await post_json(
+        client,
+        "/api/v1/fee-discounts",
+        {
+            "student_id": str(base["student"].id),
+            "discount_type": "FIXED_AMOUNT",
+            "discount_value": "500.00",
+            "reason": "  ",
+        },
+    )
+    assert no_reason.status_code == 400
+
+    deactivate = await patch_json(
+        client,
+        f"/api/v1/fee-discounts/{body['id']}",
+        {"is_active": False},
+    )
+    assert deactivate.status_code == 200
+    assert deactivate.json()["is_active"] is False
+
+    active = await client.get(
+        "/api/v1/fee-discounts",
+        params={"student_id": str(base["student"].id), "is_active": True},
+    )
+    assert active.status_code == 200
+    assert len(active.json()) == 1
+
+
+async def test_invoice_generation_snapshots_and_discounts(
+    client: AsyncClient,
+    db_session: AsyncSession,
+) -> None:
+    await login_admin(client, db_session)
+    base = await setup_finance_base(db_session)
+
+    category = await create_category(client)
+    structure = await create_structure(client, base)
+    annual = await add_item(client, structure["id"], category["id"])
+    await add_item(
+        client,
+        structure["id"],
+        category["id"],
+        description="Term 1 Tuition",
+        amount="2000.00",
+        academic_term_id=str(base["term1"].id),
+    )
+
+    year_discount = await post_json(
+        client,
+        "/api/v1/fee-discounts",
+        {
+            "student_id": str(base["student"].id),
+            "discount_type": "PERCENTAGE",
+            "discount_value": "10.00",
+            "reason": "Staff child",
+            "academic_year_id": str(base["year"].id),
+        },
+    )
+    assert year_discount.status_code == 201
+    term_discount = await post_json(
+        client,
+        "/api/v1/fee-discounts",
+        {
+            "student_id": str(base["student"].id),
+            "discount_type": "FIXED_AMOUNT",
+            "discount_value": "500.00",
+            "reason": "Term bursary",
+            "academic_year_id": str(base["year"].id),
+            "academic_term_id": str(base["term1"].id),
+        },
+    )
+    assert term_discount.status_code == 201
+
+    annual_invoice = await create_invoice(client, base, structure["id"])
+    assert annual_invoice.status_code == 201, annual_invoice.text
+    invoice = annual_invoice.json()
+    assert invoice["status"] == "DRAFT"
+    assert invoice["invoice_number"].startswith(f"INV-{TODAY.year}-")
+    assert len(invoice["items"]) == 1
+    assert money(invoice["items"][0]["unit_amount"]) == Decimal("10000.00")
+    assert len(invoice["adjustments"]) == 1
+    assert invoice["adjustments"][0]["type"] == "DISCOUNT"
+    assert money(invoice["adjustments"][0]["amount"]) == Decimal("1000.00")
+    assert money(invoice["total_amount"]) == Decimal("9000.00")
+    assert money(invoice["balance"]) == Decimal("9000.00")
+
+    term_invoice = await create_invoice(
+        client,
+        base,
+        structure["id"],
+        term_id=str(base["term1"].id),
+    )
+    assert term_invoice.status_code == 201, term_invoice.text
+    term_data = term_invoice.json()
+    assert len(term_data["items"]) == 1
+    assert money(term_data["items"][0]["unit_amount"]) == Decimal("2000.00")
+    assert len(term_data["adjustments"]) == 2
+    # 2000 - 10% (200) - 500 = 1300
+    assert money(term_data["total_amount"]) == Decimal("1300.00")
+
+    # Editing the fee structure does not change the saved invoice.
+    changed = await patch_json(
+        client,
+        f"/api/v1/fee-structures/{structure['id']}/items/{annual['id']}",
+        {"amount": "9999.00"},
+    )
+    assert changed.status_code == 200
+    read = await client.get(f"/api/v1/invoices/{invoice['id']}")
+    assert read.status_code == 200
+    assert money(read.json()["total_amount"]) == Decimal("9000.00")
+    assert money(read.json()["items"][0]["unit_amount"]) == Decimal("10000.00")
+
+    listed = await client.get(
+        "/api/v1/invoices",
+        params={"student_id": str(base["student"].id)},
+    )
+    assert listed.status_code == 200
+    assert len(listed.json()) == 2
+
+
+async def test_invoice_generation_validation(
+    client: AsyncClient,
+    db_session: AsyncSession,
+) -> None:
+    await login_admin(client, db_session)
+    base = await setup_finance_base(db_session)
+
+    category = await create_category(client)
+    structure = await create_structure(client, base)
+    await add_item(client, structure["id"], category["id"])
+
+    # No item for term 2.
+    no_items = await create_invoice(
+        client,
+        base,
+        structure["id"],
+        term_id=str(base["term2"].id),
+    )
+    assert no_items.status_code == 400
+
+    # Wrong grade fee structure.
+    grade2_structure = await create_structure(
+        client,
+        base,
+        name="Grade 2 Fees",
+        grade_key="grade2",
+    )
+    await add_item(client, grade2_structure["id"], category["id"], amount="8000.00")
+    wrong_grade = await create_invoice(client, base, grade2_structure["id"])
+    assert wrong_grade.status_code == 400
+
+    # Term from another year.
+    other_structure = await post_json(
+        client,
+        "/api/v1/fee-structures",
+        {
+            "academic_year_id": str(base["other_year"].id),
+            "grade_level_id": str(base["grade1"].id),
+            "name": "Old Fees",
+        },
+    )
+    assert other_structure.status_code == 201, other_structure.text
+    wrong_year = await create_invoice(client, base, other_structure.json()["id"])
+    assert wrong_year.status_code == 400
+
+    wrong_term = await create_invoice(
+        client,
+        base,
+        structure["id"],
+        term_id=str(base["other_term"].id),
+    )
+    assert wrong_term.status_code == 400
+
+    # Due date before issue date.
+    bad_dates = await create_invoice(
+        client,
+        base,
+        structure["id"],
+        issue_date=TODAY,
+        due_date=TODAY - timedelta(days=1),
+    )
+    assert bad_dates.status_code == 400
+
+    # Inactive fee structure.
+    deactivated = await patch_json(
+        client,
+        f"/api/v1/fee-structures/{structure['id']}",
+        {"is_active": False},
+    )
+    assert deactivated.status_code == 200
+    inactive = await create_invoice(client, base, structure["id"])
+    assert inactive.status_code == 400
+
+    # Student does not match the enrollment.
+    other_student = await create_student(db_session)
+    mismatch = await post_json(
+        client,
+        "/api/v1/invoices",
+        {
+            "student_id": str(other_student.id),
+            "enrollment_id": str(base["enrollment"].id),
+            "fee_structure_id": structure["id"],
+            "issue_date": TODAY.isoformat(),
+            "due_date": (TODAY + timedelta(days=10)).isoformat(),
+        },
+    )
+    assert mismatch.status_code == 400
+
+    # Withdrawn enrollment.
+    await patch_json(
+        client,
+        f"/api/v1/fee-structures/{structure['id']}",
+        {"is_active": True},
+    )
+    enrollment = await db_session.get(Enrollment, base["enrollment"].id)
+    assert enrollment is not None
+    enrollment.status = "WITHDRAWN"
+    await db_session.flush()
+    withdrawn = await create_invoice(client, base, structure["id"])
+    assert withdrawn.status_code == 400
+
+
+async def test_invoice_issue_void_and_adjustments(
+    client: AsyncClient,
+    db_session: AsyncSession,
+) -> None:
+    await login_admin(client, db_session)
+    base = await setup_finance_base(db_session)
+
+    category = await create_category(client)
+    structure = await create_structure(client, base)
+    await add_item(client, structure["id"], category["id"], amount="5000.00")
+
+    created = await create_invoice(client, base, structure["id"])
+    assert created.status_code == 201, created.text
+    invoice = created.json()
+
+    issued = await post_json(client, f"/api/v1/invoices/{invoice['id']}/issue")
+    assert issued.status_code == 200, issued.text
+    issued_body = issued.json()
+    assert issued_body["status"] == "ISSUED"
+    assert issued_body["issued_by"] is not None
+    assert issued_body["issued_at"] is not None
+
+    issued_again = await post_json(client, f"/api/v1/invoices/{invoice['id']}/issue")
+    assert issued_again.status_code == 409
+
+    charge = await post_json(
+        client,
+        f"/api/v1/invoices/{invoice['id']}/adjustments",
+        {
+            "type": "ADDITIONAL_CHARGE",
+            "amount": "500.00",
+            "reason": "Transport",
+        },
+    )
+    assert charge.status_code == 201, charge.text
+    assert money(charge.json()["amount"]) == Decimal("500.00")
+
+    read = await client.get(f"/api/v1/invoices/{invoice['id']}")
+    assert money(read.json()["total_amount"]) == Decimal("5500.00")
+    assert len(read.json()["adjustments"]) == 1
+
+    too_big = await post_json(
+        client,
+        f"/api/v1/invoices/{invoice['id']}/adjustments",
+        {"type": "CREDIT", "amount": "6000.00", "reason": "Too much"},
+    )
+    assert too_big.status_code == 400
+
+    credit = await post_json(
+        client,
+        f"/api/v1/invoices/{invoice['id']}/adjustments",
+        {"type": "CREDIT", "amount": "500.00", "reason": "Correction"},
+    )
+    assert credit.status_code == 201, credit.text
+    read = await client.get(f"/api/v1/invoices/{invoice['id']}")
+    assert money(read.json()["total_amount"]) == Decimal("5000.00")
+
+    voided = await post_json(client, f"/api/v1/invoices/{invoice['id']}/void")
+    assert voided.status_code == 200, voided.text
+    assert voided.json()["status"] == "VOID"
+    assert money(voided.json()["balance"]) == Decimal("0.00")
+
+    void_again = await post_json(client, f"/api/v1/invoices/{invoice['id']}/void")
+    assert void_again.status_code == 409
+
+    adjust_void = await post_json(
+        client,
+        f"/api/v1/invoices/{invoice['id']}/adjustments",
+        {"type": "ADDITIONAL_CHARGE", "amount": "100.00", "reason": "Late"},
+    )
+    assert adjust_void.status_code == 409
+
+    issue_void = await post_json(client, f"/api/v1/invoices/{invoice['id']}/issue")
+    assert issue_void.status_code == 409
+
+
+async def test_invoice_overdue_status(
+    client: AsyncClient,
+    db_session: AsyncSession,
+) -> None:
+    await login_admin(client, db_session)
+    base = await setup_finance_base(db_session)
+
+    category = await create_category(client)
+    structure = await create_structure(client, base)
+    await add_item(client, structure["id"], category["id"], amount="3000.00")
+
+    created = await create_invoice(
+        client,
+        base,
+        structure["id"],
+        issue_date=TODAY - timedelta(days=10),
+        due_date=TODAY - timedelta(days=5),
+    )
+    assert created.status_code == 201, created.text
+    invoice_id = created.json()["id"]
+
+    issued = await post_json(client, f"/api/v1/invoices/{invoice_id}/issue")
+    assert issued.status_code == 200
+    assert issued.json()["status"] == "ISSUED"
+
+    read = await client.get(f"/api/v1/invoices/{invoice_id}")
+    assert read.status_code == 200
+    assert read.json()["status"] == "OVERDUE"
+    assert money(read.json()["balance"]) == Decimal("3000.00")
+
+
+async def test_finance_permissions(
+    client: AsyncClient,
+    db_session: AsyncSession,
+) -> None:
+    admin = await login_admin(client, db_session)
+    base = await setup_finance_base(db_session)
+
+    category = await create_category(client)
+    structure = await create_structure(client, base)
+    await add_item(client, structure["id"], category["id"])
+    created = await create_invoice(client, base, structure["id"])
+    invoice_id = created.json()["id"]
+
+    await login_role(client, db_session, email="teacher@example.com", role="TEACHER")
+    for url in (
+        "/api/v1/fee-categories",
+        "/api/v1/fee-structures",
+        "/api/v1/fee-discounts",
+        "/api/v1/invoices",
+    ):
+        forbidden = await client.get(url)
+        assert forbidden.status_code == 403, url
+    forbidden_issue = await post_json(client, f"/api/v1/invoices/{invoice_id}/issue")
+    assert forbidden_issue.status_code == 403
+
+    await login_role(
+        client,
+        db_session,
+        email="receptionist@example.com",
+        role="RECEPTIONIST",
+    )
+    assert (await client.get("/api/v1/invoices")).status_code == 403
+
+    await login_role(
+        client,
+        db_session,
+        email="accountant@example.com",
+        role="ACCOUNTANT",
+    )
+    accountant_read = await client.get("/api/v1/invoices")
+    assert accountant_read.status_code == 200
+    accountant_category = await create_category(client, "Transport")
+    assert accountant_category["name"] == "Transport"
+    issued = await post_json(client, f"/api/v1/invoices/{invoice_id}/issue")
+    assert issued.status_code == 200, issued.text
+
+    assert admin.id  # keep the fixture user used
+    assert base["student"].id
