@@ -1,0 +1,198 @@
+import uuid
+from datetime import date, datetime
+from decimal import Decimal
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+DiscountType = Literal["PERCENTAGE", "FIXED_AMOUNT"]
+InvoiceStatus = Literal["DRAFT", "ISSUED", "PARTIALLY_PAID", "PAID", "OVERDUE", "VOID"]
+InvoiceAdjustmentType = Literal["DISCOUNT", "CREDIT", "ADDITIONAL_CHARGE"]
+
+
+# --- Fee categories ----------------------------------------------------
+
+
+class FeeCategoryCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    description: str | None = None
+    is_active: bool = True
+
+
+class FeeCategoryUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=100)
+    description: str | None = None
+    is_active: bool | None = None
+
+
+class FeeCategoryResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    name: str
+    description: str | None
+    is_active: bool
+    created_at: datetime
+    updated_at: datetime
+
+
+# --- Fee structures ----------------------------------------------------
+
+
+class FeeStructureItemCreate(BaseModel):
+    fee_category_id: uuid.UUID
+    academic_term_id: uuid.UUID | None = None
+    description: str = Field(min_length=1, max_length=255)
+    amount: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
+
+
+class FeeStructureItemUpdate(BaseModel):
+    fee_category_id: uuid.UUID | None = None
+    academic_term_id: uuid.UUID | None = None
+    description: str | None = Field(default=None, min_length=1, max_length=255)
+    amount: Decimal | None = Field(
+        default=None,
+        gt=0,
+        max_digits=12,
+        decimal_places=2,
+    )
+
+
+class FeeStructureItemResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    fee_structure_id: uuid.UUID
+    fee_category_id: uuid.UUID
+    academic_term_id: uuid.UUID | None
+    description: str
+    amount: Decimal
+    created_at: datetime
+    updated_at: datetime
+
+
+class FeeStructureCreate(BaseModel):
+    academic_year_id: uuid.UUID
+    grade_level_id: uuid.UUID
+    name: str = Field(min_length=1, max_length=150)
+    description: str | None = None
+    is_active: bool = True
+
+
+class FeeStructureUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=150)
+    description: str | None = None
+    is_active: bool | None = None
+
+
+class FeeStructureResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    academic_year_id: uuid.UUID
+    grade_level_id: uuid.UUID
+    name: str
+    description: str | None
+    is_active: bool
+    created_by: uuid.UUID
+    items: list[FeeStructureItemResponse]
+    created_at: datetime
+    updated_at: datetime
+
+
+# --- Fee discounts -----------------------------------------------------
+
+
+class FeeDiscountCreate(BaseModel):
+    student_id: uuid.UUID
+    discount_type: DiscountType
+    discount_value: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
+    reason: str = Field(min_length=1, max_length=1000)
+    academic_year_id: uuid.UUID | None = None
+    academic_term_id: uuid.UUID | None = None
+    is_active: bool = True
+
+
+class FeeDiscountUpdate(BaseModel):
+    is_active: bool
+
+
+class FeeDiscountResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    student_id: uuid.UUID
+    discount_type: str
+    discount_value: Decimal
+    reason: str
+    academic_year_id: uuid.UUID | None
+    academic_term_id: uuid.UUID | None
+    approved_by: uuid.UUID
+    approved_at: datetime
+    is_active: bool
+    created_at: datetime
+
+
+# --- Invoices ----------------------------------------------------------
+
+
+class InvoiceCreate(BaseModel):
+    student_id: uuid.UUID
+    enrollment_id: uuid.UUID
+    fee_structure_id: uuid.UUID
+    academic_term_id: uuid.UUID | None = None
+    issue_date: date
+    due_date: date
+
+
+class InvoiceItemResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    invoice_id: uuid.UUID
+    fee_category_id: uuid.UUID | None
+    description: str
+    quantity: Decimal
+    unit_amount: Decimal
+    total_amount: Decimal
+    created_at: datetime
+
+
+class InvoiceAdjustmentCreate(BaseModel):
+    type: InvoiceAdjustmentType
+    amount: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
+    reason: str = Field(min_length=1, max_length=1000)
+
+
+class InvoiceAdjustmentResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    invoice_id: uuid.UUID
+    type: str
+    amount: Decimal
+    reason: str
+    requested_by: uuid.UUID
+    approved_by: uuid.UUID | None
+    approved_at: datetime | None
+    created_at: datetime
+
+
+class InvoiceResponse(BaseModel):
+    id: uuid.UUID
+    student_id: uuid.UUID
+    enrollment_id: uuid.UUID
+    academic_year_id: uuid.UUID
+    academic_term_id: uuid.UUID | None
+    invoice_number: str
+    issue_date: date
+    due_date: date
+    total_amount: Decimal
+    balance: Decimal
+    status: str
+    issued_by: uuid.UUID | None
+    issued_at: datetime | None
+    items: list[InvoiceItemResponse]
+    adjustments: list[InvoiceAdjustmentResponse]
+    created_at: datetime
+    updated_at: datetime

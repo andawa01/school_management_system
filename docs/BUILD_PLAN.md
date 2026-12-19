@@ -3,8 +3,8 @@
 > **Status:** Build Plan v2.0 — Approved Design  
 > **Companion:** `docs/architecture/architecture.md`  
 > **Purpose:** Single source of truth for what we build, in what order, and how we ship it.  
-> **Progress:** P0 and P1 complete. P2 complete. P3 complete. P4 complete. P5 complete. P6 complete. P7 in review.  
-> **Last updated:** 13 December 2026
+> **Progress:** P0 to P8 complete. P9 in progress (PR 1 of 4).  
+> **Last updated:** 19 December 2026
 
 **How to read the checkboxes:** `[x]` means done and merged into `develop`. `[ ]` means not done. A tick with a note means done with the stated limit.
 
@@ -578,27 +578,27 @@ This phase requires careful transaction and accounting tests.
 
 ### P9.1 — Fee configuration
 
-- [ ] Create `fee_categories`.
-- [ ] Create `fee_structures`.
-- [ ] Create `fee_structure_items`.
-- [ ] Support annual and term-specific charges.
-- [ ] Enforce term/year consistency.
-- [ ] Implement authorized fee-structure management.
-- [ ] Implement approved student discounts.
-- [ ] Ensure discount values are validated.
+- [x] Create `fee_categories`. _(Case-insensitive unique name; `/api/v1/fee-categories`.)_
+- [x] Create `fee_structures`. _(One per academic year and grade level; `/api/v1/fee-structures`.)_
+- [x] Create `fee_structure_items`.
+- [x] Support annual and term-specific charges. _(No term means an annual charge.)_
+- [x] Enforce term/year consistency. _(A term item must use a term in the structure academic year.)_
+- [x] Implement authorized fee-structure management. _(Needs `finance.read` to view and `finance.fees.manage` to change.)_
+- [x] Implement approved student discounts. _(Stored as approved by the acting user; `/api/v1/fee-discounts`.)_
+- [x] Ensure discount values are validated. _(Percentage 1–100, fixed amount above zero, two decimal places.)_
 
 ### P9.2 — Invoices
 
-- [ ] Create `invoices`.
-- [ ] Create `invoice_items`.
-- [ ] Create `invoice_adjustments`.
-- [ ] Support annual and term-specific invoices.
-- [ ] Link invoices to student enrollment.
-- [ ] Snapshot fee descriptions and amounts.
-- [ ] Implement invoice generation.
-- [ ] Implement invoice issue and void workflows.
-- [ ] Calculate invoice totals server-side.
-- [ ] Derive invoice balances from authoritative records.
+- [x] Create `invoices`.
+- [x] Create `invoice_items`.
+- [x] Create `invoice_adjustments`.
+- [x] Support annual and term-specific invoices.
+- [x] Link invoices to student enrollment. _(The enrollment must match the student and year, and be ENROLLED.)_
+- [x] Snapshot fee descriptions and amounts. _(Invoice lines do not change when fee structures or discounts change.)_
+- [x] Implement invoice generation. _(`POST /api/v1/invoices`; needs `finance.invoice.create`.)_
+- [x] Implement invoice issue and void workflows. _(Unpaid draft or issued invoices only.)_
+- [x] Calculate invoice totals server-side. _(Charges plus adjustments; an adjustment cannot make the total negative.)_
+- [x] Derive invoice balances from authoritative records. _(Response balance is derived; void invoices have zero balance.)_
 
 ### P9.3 — Payments
 
@@ -1018,8 +1018,8 @@ Update this table as implementation progresses.
 | P5 | Enrollment | feature/enrollment | #15 | ☑ |
 | P6 | Timetable | feature/timetable | #16 | ☑ |
 | P7 | Attendance | feature/attendance | #17 | ☑ |
-| P8 | Assessments and results | feature/assessments | — | ◐ |
-| P9 | Finance | | | ☐ |
+| P8 | Assessments and results | feature/assessments | #18 | ☑ |
+| P9 | Finance | feature/finance-fees | — | ◐ |
 | P10 | Communications | | | ☐ |
 | P11 | Reports and exports | | | ☐ |
 | P12 | Hardening and deployment | | | ☐ |

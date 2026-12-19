@@ -65,6 +65,13 @@ ENTITY_ASSESSMENT = "assessment"
 ENTITY_EXAM_RESULT = "exam_result"
 ENTITY_RESULT_CORRECTION = "result_correction_request"
 ENTITY_RESULT_REVISION = "result_revision"
+ENTITY_FEE_CATEGORY = "fee_category"
+ENTITY_FEE_STRUCTURE = "fee_structure"
+ENTITY_FEE_STRUCTURE_ITEM = "fee_structure_item"
+ENTITY_FEE_DISCOUNT = "fee_discount"
+ENTITY_INVOICE = "invoice"
+ENTITY_INVOICE_ITEM = "invoice_item"
+ENTITY_INVOICE_ADJUSTMENT = "invoice_adjustment"
 
 
 def structure_action(entity_type: str, verb: str) -> str:
