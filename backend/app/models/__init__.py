@@ -54,6 +54,9 @@ from app.models.security import (
 # Import settings models.
 from app.models.settings import SchoolSettings, SystemSetting
 
+# Import timetable models.
+from app.models.timetable import ClassSubjectAssignment, TimetableSlot
+
 __all__ = [
     "Base",
     "Person",
@@ -90,4 +93,6 @@ __all__ = [
     "ClassPlacement",
     "ClassTeacherAssignment",
     "PromotionDecision",
+    "ClassSubjectAssignment",
+    "TimetableSlot",
 ]

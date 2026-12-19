@@ -54,6 +54,8 @@ ENTITY_ENROLLMENT = "enrollment"
 ENTITY_CLASS_PLACEMENT = "class_placement"
 ENTITY_CLASS_TEACHER_ASSIGNMENT = "class_teacher_assignment"
 ENTITY_PROMOTION_DECISION = "promotion_decision"
+ENTITY_CLASS_SUBJECT_ASSIGNMENT = "class_subject_assignment"
+ENTITY_TIMETABLE_SLOT = "timetable_slot"
 
 
 def structure_action(entity_type: str, verb: str) -> str:
