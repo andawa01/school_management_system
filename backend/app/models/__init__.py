@@ -7,6 +7,11 @@ from app.models.academics import (
     Room,
     Subject,
 )
+from app.models.attendance import (
+    AttendanceCorrectionRequest,
+    AttendanceRecord,
+    AttendanceSession,
+)
 from app.models.base import Base
 
 # Import document models.
@@ -95,4 +100,7 @@ __all__ = [
     "PromotionDecision",
     "ClassSubjectAssignment",
     "TimetableSlot",
+    "AttendanceSession",
+    "AttendanceRecord",
+    "AttendanceCorrectionRequest",
 ]
