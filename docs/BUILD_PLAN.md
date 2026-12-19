@@ -3,7 +3,7 @@
 > **Status:** Build Plan v2.0 — Approved Design  
 > **Companion:** `docs/architecture/architecture.md`  
 > **Purpose:** Single source of truth for what we build, in what order, and how we ship it.  
-> **Progress:** P0 and P1 complete. P2 complete. P3 complete. P4.1 to P4.3 merged, P4.4 in review.  
+> **Progress:** P0 and P1 complete. P2 complete. P3 complete. P4 complete. P5 in review.  
 > **Last updated:** 13 December 2026
 
 **How to read the checkboxes:** `[x]` means done and merged into `develop`. `[ ]` means not done. A tick with a note means done with the stated limit.
@@ -421,22 +421,22 @@ An authorized administrator can create and manage a complete student record, gua
 
 ### Tasks
 
-- [ ] Create `enrollments`.
-- [ ] Enforce unique student/year enrollment.
-- [ ] Create `class_placements`.
-- [ ] Support enrollment without a class placement.
-- [ ] Support multiple historical placements.
-- [ ] Enforce one active placement.
-- [ ] Prevent overlapping placement periods.
-- [ ] Validate placement dates against academic year.
-- [ ] Implement transactional class-capacity checks.
-- [ ] Implement student class roster endpoint.
-- [ ] Implement class transfer workflow.
-- [ ] Preserve historical placements.
-- [ ] Implement annual promotion workflow.
-- [ ] Implement repeat, transfer, withdrawal and unassigned decisions.
-- [ ] Require administrator review for promotion decisions.
-- [ ] Implement class-teacher assignment management.
+- [x] Create `enrollments`.
+- [x] Enforce unique student/year enrollment. _(Unique constraint on student and year.)_
+- [x] Create `class_placements`.
+- [x] Support enrollment without a class placement. _(Placements are optional rows.)_
+- [x] Support multiple historical placements. _(Closed placements are kept.)_
+- [x] Enforce one active placement. _(Partial unique index on open placements.)_
+- [x] Prevent overlapping placement periods. _(Service check inside the enrollment lock.)_
+- [x] Validate placement dates against academic year.
+- [x] Implement transactional class-capacity checks. _(Class row is locked during the count.)_
+- [x] Implement student class roster endpoint.
+- [x] Implement class transfer workflow. _(Closes the old placement and adds a new one.)_
+- [x] Preserve historical placements.
+- [x] Implement annual promotion workflow. _(Decisions are proposed, then approved or rejected.)_
+- [x] Implement repeat, transfer, withdrawal and unassigned decisions.
+- [x] Require administrator review for promotion decisions. _(A different administrator with `enrollments.promote` must review.)_
+- [x] Implement class-teacher assignment management.
 
 ### PR
 
@@ -1013,9 +1013,9 @@ Update this table as implementation progresses.
 | P4.1 | Students | feature/students | merged | ☑ |
 | P4.2 | Guardians | feature/guardians | merged | ☑ |
 | P4.3 | Staff | feature/staff | merged | ☑ |
-| P4.4 | Documents | feature/documents | — | ◐ |
-| P4 | People management | | | ◐ |
-| P5 | Enrollment | | | ☐ |
+| P4.4 | Documents | feature/documents | #14 | ☑ |
+| P4 | People management | | | ☑ |
+| P5 | Enrollment | feature/enrollment | — | ◐ |
 | P6 | Timetable | | | ☐ |
 | P7 | Attendance | | | ☐ |
 | P8 | Assessments and results | | | ☐ |

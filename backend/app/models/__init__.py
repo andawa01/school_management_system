@@ -12,6 +12,14 @@ from app.models.base import Base
 # Import document models.
 from app.models.documents import StaffDocument, StoredFile, StudentDocument
 
+# Import enrollment models.
+from app.models.enrollment import (
+    ClassPlacement,
+    ClassTeacherAssignment,
+    Enrollment,
+    PromotionDecision,
+)
+
 # Import identity models.
 from app.models.identity import (
     Permission,
@@ -78,4 +86,8 @@ __all__ = [
     "StoredFile",
     "StudentDocument",
     "StaffDocument",
+    "Enrollment",
+    "ClassPlacement",
+    "ClassTeacherAssignment",
+    "PromotionDecision",
 ]
