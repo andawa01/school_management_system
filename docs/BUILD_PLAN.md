@@ -3,7 +3,7 @@
 > **Status:** Build Plan v2.0 — Approved Design  
 > **Companion:** `docs/architecture/architecture.md`  
 > **Purpose:** Single source of truth for what we build, in what order, and how we ship it.  
-> **Progress:** P0 and P1 complete. P2 complete. P3 complete. P4 complete. P5 in review.  
+> **Progress:** P0 and P1 complete. P2 complete. P3 complete. P4 complete. P5 complete. P6 in review.  
 > **Last updated:** 13 December 2026
 
 **How to read the checkboxes:** `[x]` means done and merged into `develop`. `[ ]` means not done. A tick with a note means done with the stated limit.
@@ -459,20 +459,20 @@ An authorized administrator can create and manage a complete student record, gua
 
 ### Tasks
 
-- [ ] Create `class_subject_assignments`.
-- [ ] Create `timetable_slots`.
-- [ ] Link assignments to academic years, classes, subjects and staff.
-- [ ] Support effective dates.
-- [ ] Support optional room assignment.
-- [ ] Implement weekly timetable management.
-- [ ] Prevent teacher double-booking.
-- [ ] Prevent class timetable overlaps.
-- [ ] Prevent room double-booking.
-- [ ] Validate assignment date ranges.
-- [ ] Implement timetable CRUD.
-- [ ] Implement class timetable view.
-- [ ] Implement teacher timetable view.
-- [ ] Preserve timetable history.
+- [x] Create `class_subject_assignments`.
+- [x] Create `timetable_slots`.
+- [x] Link assignments to academic years, classes, subjects and staff.
+- [x] Support effective dates.
+- [x] Support optional room assignment.
+- [x] Implement weekly timetable management. _(Monday is 1 and Sunday is 7.)_
+- [x] Prevent teacher double-booking. _(Checked under a timetable write lock.)_
+- [x] Prevent class timetable overlaps.
+- [x] Prevent room double-booking.
+- [x] Validate assignment date ranges. _(Dates stay inside the academic year and cover slots.)_
+- [x] Implement timetable CRUD. _(Started slots are ended with an end date; future slots can be deleted.)_
+- [x] Implement class timetable view.
+- [x] Implement teacher timetable view.
+- [x] Preserve timetable history. _(Ended slots stay; past slots cannot be changed or deleted.)_
 
 ### PR
 
@@ -1015,8 +1015,8 @@ Update this table as implementation progresses.
 | P4.3 | Staff | feature/staff | merged | ☑ |
 | P4.4 | Documents | feature/documents | #14 | ☑ |
 | P4 | People management | | | ☑ |
-| P5 | Enrollment | feature/enrollment | — | ◐ |
-| P6 | Timetable | | | ☐ |
+| P5 | Enrollment | feature/enrollment | #15 | ☑ |
+| P6 | Timetable | feature/timetable | — | ◐ |
 | P7 | Attendance | | | ☐ |
 | P8 | Assessments and results | | | ☐ |
 | P9 | Finance | | | ☐ |
