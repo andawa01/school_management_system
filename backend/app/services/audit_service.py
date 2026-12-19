@@ -50,6 +50,10 @@ ENTITY_STAFF = "staff"
 ENTITY_STORED_FILE = "stored_file"
 ENTITY_STUDENT_DOCUMENT = "student_document"
 ENTITY_STAFF_DOCUMENT = "staff_document"
+ENTITY_ENROLLMENT = "enrollment"
+ENTITY_CLASS_PLACEMENT = "class_placement"
+ENTITY_CLASS_TEACHER_ASSIGNMENT = "class_teacher_assignment"
+ENTITY_PROMOTION_DECISION = "promotion_decision"
 
 
 def structure_action(entity_type: str, verb: str) -> str:

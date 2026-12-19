@@ -6,6 +6,7 @@ from app.api.v1 import (
     audit_logs,
     auth,
     documents,
+    enrollment,
     guardians,
     health,
     mfa,
@@ -36,3 +37,7 @@ api_router.include_router(staff.departments_router)
 api_router.include_router(staff.staff_router)
 api_router.include_router(documents.student_docs_router)
 api_router.include_router(documents.staff_docs_router)
+api_router.include_router(enrollment.enrollments_router)
+api_router.include_router(enrollment.class_roster_router)
+api_router.include_router(enrollment.class_teachers_router)
+api_router.include_router(enrollment.promotions_router)

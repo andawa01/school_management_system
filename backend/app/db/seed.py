@@ -25,6 +25,9 @@ PERMISSION_SEEDS: dict[str, str] = {
     "students.create": "Create student records",
     "students.update": "Update student records",
     "students.archive": "Archive student records",
+    "enrollments.read": "View enrollments, placements and rosters",
+    "enrollments.manage": "Enroll students and manage placements",
+    "enrollments.promote": "Propose and review promotion decisions",
     "attendance.read": "View attendance",
     "attendance.mark": "Mark attendance",
     "attendance.submit": "Submit attendance",
@@ -58,6 +61,8 @@ _ROLE_PERMISSION_CODES: dict[str, set[str]] = {
     "SCHOOL_ADMIN": set(PERMISSION_SEEDS),
     "HEAD_TEACHER": {
         "students.read",
+        "enrollments.read",
+        "enrollments.promote",
         "attendance.read",
         "attendance.correct.approve",
         "assessments.create",
@@ -68,6 +73,7 @@ _ROLE_PERMISSION_CODES: dict[str, set[str]] = {
     },
     "TEACHER": {
         "students.read",
+        "enrollments.read",
         "attendance.read",
         "attendance.mark",
         "attendance.submit",
@@ -95,6 +101,8 @@ _ROLE_PERMISSION_CODES: dict[str, set[str]] = {
         "students.create",
         "students.update",
         "students.archive",
+        "enrollments.read",
+        "enrollments.manage",
     },
 }
 
