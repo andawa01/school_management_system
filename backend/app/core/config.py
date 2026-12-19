@@ -49,6 +49,22 @@ class Settings(BaseSettings):
     # Password reset
     PASSWORD_RESET_TOKEN_EXPIRE_MINUTES: int = 30
 
+    # Private object storage (S3-compatible).
+    # STORAGE_BACKEND: "auto", "s3" or "memory".
+    # "auto" uses S3 when a bucket and keys are set, otherwise memory.
+    # The memory backend is for development and tests only.
+    STORAGE_BACKEND: str = "auto"
+    S3_BUCKET: str | None = None
+    S3_REGION: str = "us-east-1"
+    S3_ENDPOINT_URL: str | None = None
+    S3_ACCESS_KEY_ID: str | None = None
+    S3_SECRET_ACCESS_KEY: str | None = None
+    STORAGE_MAX_FILE_SIZE_BYTES: int = 10 * 1024 * 1024
+    STORAGE_ALLOWED_MIME_TYPES: str = (
+        "application/pdf,image/jpeg,image/png,"
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    )
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
@@ -65,6 +81,23 @@ class Settings(BaseSettings):
     def cors_origin_list(self) -> list[str]:
         origins = self.CORS_ORIGINS.split(",")
         return [origin.strip() for origin in origins if origin.strip()]
+
+    @property
+    def storage_allowed_mime_types(self) -> set[str]:
+        types = self.STORAGE_ALLOWED_MIME_TYPES.split(",")
+        return {mime.strip().lower() for mime in types if mime.strip()}
+
+    @property
+    def storage_uses_s3(self) -> bool:
+        backend = self.STORAGE_BACKEND.strip().lower()
+
+        if backend == "s3":
+            return True
+
+        if backend == "memory":
+            return False
+
+        return bool(self.S3_BUCKET and self.S3_ACCESS_KEY_ID)
 
 
 @lru_cache

@@ -47,6 +47,9 @@ ENTITY_GUARDIAN = "guardian"
 ENTITY_STUDENT_GUARDIAN = "student_guardian"
 ENTITY_DEPARTMENT = "department"
 ENTITY_STAFF = "staff"
+ENTITY_STORED_FILE = "stored_file"
+ENTITY_STUDENT_DOCUMENT = "student_document"
+ENTITY_STAFF_DOCUMENT = "staff_document"
 
 
 def structure_action(entity_type: str, verb: str) -> str:
