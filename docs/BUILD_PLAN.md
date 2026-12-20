@@ -3,7 +3,7 @@
 > **Status:** Build Plan v2.0 — Approved Design  
 > **Companion:** `docs/architecture/architecture.md`  
 > **Purpose:** Single source of truth for what we build, in what order, and how we ship it.  
-> **Progress:** P0 to P8 complete. P9 in progress (PR 3 of 4).  
+> **Progress:** P0 to P8 complete. P9 in progress (PR 4 of 4).  
 > **Last updated:** 20 December 2026
 
 **How to read the checkboxes:** `[x]` means done and merged into `develop`. `[ ]` means not done. A tick with a note means done with the stated limit.
@@ -633,16 +633,16 @@ This phase requires careful transaction and accounting tests.
 
 ### P9.5 — Financial reports and tests
 
-- [ ] Implement student balances.
-- [ ] Implement invoice statements.
-- [ ] Implement collection reports.
-- [ ] Implement outstanding-balance reports.
-- [ ] Implement payment reconciliation.
-- [ ] Test concurrent allocations.
-- [ ] Test duplicate payment references.
-- [ ] Test refund and reversal limits.
-- [ ] Test invoice balance calculations.
-- [ ] Test transaction rollback.
+- [x] Implement student balances. _(Endpoint: `/api/v1/reports/financial/student-balances`.)_
+- [x] Implement invoice statements. _(Endpoint: `/api/v1/reports/financial/invoice-statements`.)_
+- [x] Implement collection reports. _(Endpoint: `/api/v1/reports/financial/collections`.)_
+- [x] Implement outstanding-balance reports. _(Endpoint: `/api/v1/reports/financial/outstanding-balances`.)_
+- [x] Implement payment reconciliation. _(Endpoint: `/api/v1/reports/financial/payment-reconciliation`.)_
+- [x] Test concurrent allocations.
+- [x] Test duplicate payment references. _(Case-insensitive duplicate check.)_
+- [x] Test refund and reversal limits.
+- [x] Test invoice balance calculations.
+- [x] Test transaction rollback.
 
 ### P9.6 — Future M-Pesa integration
 
@@ -1019,7 +1019,7 @@ Update this table as implementation progresses.
 | P6 | Timetable | feature/timetable | #16 | ☑ |
 | P7 | Attendance | feature/attendance | #17 | ☑ |
 | P8 | Assessments and results | feature/assessments | #18 | ☑ |
-| P9 | Finance | feature/finance-refunds | — | ◐ |
+| P9 | Finance | feature/finance-reports | — | ◐ |
 | P10 | Communications | | | ☐ |
 | P11 | Reports and exports | | | ☐ |
 | P12 | Hardening and deployment | | | ☐ |
