@@ -41,4 +41,9 @@ class LoginAttempt(UUIDPrimaryKeyMixin, Base):
             "email",
             "attempted_at",
         ),
+        Index(
+            "ix_login_attempts_ip_address_attempted_at",
+            "ip_address",
+            "attempted_at",
+        ),
     )

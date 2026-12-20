@@ -2,6 +2,11 @@
 .env
 .env.*
 !.env.example
+!.env.production.example
+
+# Local secrets and operational data
+deploy/secrets/
+backups/
 
 # Python
 .venv/

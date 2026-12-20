@@ -703,7 +703,6 @@ erDiagram
     USERS o|--o{ SYSTEM_SETTINGS : "updates"
     STORED_FILES o|--o| SCHOOL_SETTINGS : "school logo"
 
-    USERS o|--o{ BACKUP_RECORDS : "initiates"
     BACKUP_RECORDS ||--o{ RESTORE_TEST_RECORDS : "tested through"
     USERS ||--o{ RESTORE_TEST_RECORDS : "tests"
 ```
@@ -721,7 +720,7 @@ erDiagram
 | `audit_logs` | `id` | users nullable |
 | `school_settings` | `id` | stored_files nullable |
 | `system_settings` | `id` | users nullable |
-| `backup_records` | `id` | users nullable |
+| `backup_records` | `id` | None (system backup runs) |
 | `restore_test_records` | `id` | backup_records, users |
 | `background_job_failures` | `id` | No mandatory user relationship |
 

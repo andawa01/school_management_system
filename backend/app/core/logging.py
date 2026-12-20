@@ -1,5 +1,6 @@
 import json
 import logging
+import re
 from datetime import UTC, datetime
 from typing import Any
 
@@ -10,6 +11,28 @@ _RESERVED = set(logging.LogRecord("", 0, "", 0, "", None, None).__dict__) | {
     "asctime",
     "taskName",
 }
+
+_SENSITIVE_KEY = re.compile(
+    r"(password|passwd|secret|token|authorization|cookie|api[_-]?key|credential)",
+    re.IGNORECASE,
+)
+_REDACTED = "[REDACTED]"
+
+
+def _redact(value: Any) -> Any:
+    if isinstance(value, dict):
+        return {
+            key: _REDACTED if _SENSITIVE_KEY.search(str(key)) else _redact(item)
+            for key, item in value.items()
+        }
+
+    if isinstance(value, list):
+        return [_redact(item) for item in value]
+
+    if isinstance(value, tuple):
+        return tuple(_redact(item) for item in value)
+
+    return value
 
 
 class JsonFormatter(logging.Formatter):
@@ -25,7 +48,10 @@ class JsonFormatter(logging.Formatter):
 
         for key, value in record.__dict__.items():
             if key not in _RESERVED and not key.startswith("_"):
-                payload[key] = value
+                if _SENSITIVE_KEY.search(key):
+                    payload[key] = _REDACTED
+                else:
+                    payload[key] = _redact(value)
 
         if record.exc_info:
             payload["exception"] = self.formatException(record.exc_info)
