@@ -612,12 +612,14 @@ Unique `(user_id, channel)`.
 **Notification outbox**
 
 - `event_type`
+- `event_id` nullable
 - `idempotency_key` unique
 - `payload`
 - `status`
 - `attempts`
 - `available_at`
 - `processed_at`
+- `last_error` nullable
 - `created_at`
 
 One outbox event can produce multiple notifications. Each intended recipient/channel delivery must be protected against duplication.

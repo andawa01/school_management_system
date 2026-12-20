@@ -19,6 +19,13 @@ class Settings(BaseSettings):
     # added to the database name.
     TEST_DATABASE_URL: str | None = None
 
+    # Redis connection for the ARQ worker queue.
+    REDIS_URL: str = "redis://localhost:6379/0"
+
+    # Transactional outbox retry policy.
+    OUTBOX_MAX_ATTEMPTS: int = 5
+    OUTBOX_RETRY_BACKOFF_SECONDS: int = 30
+
     # Authentication
     JWT_SECRET_KEY: str
     JWT_ALGORITHM: str = "HS256"

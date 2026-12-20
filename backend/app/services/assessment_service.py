@@ -32,6 +32,7 @@ from app.models.enrollment import ClassPlacement, Enrollment
 from app.models.identity import Person, User
 from app.models.people import Staff, Student
 from app.models.timetable import ClassSubjectAssignment
+from app.services import notifications_service
 
 
 def _clean_text(value: str | None) -> str | None:
@@ -963,6 +964,21 @@ async def publish_assessment(
     assessment.published_at = datetime.now(UTC)
     await db.flush()
     await db.refresh(assessment)
+
+    await notifications_service.enqueue_event(
+        db,
+        event_type="assessment.published",
+        event_id=assessment.id,
+        idempotency_key=f"assessment.published:{assessment.id}",
+        payload={
+            "template_name": "assessment_published",
+            "title": "Assessment results published",
+            "message": f"Results for {assessment.title} were published.",
+            "recipient_roles": ["TEACHER", "HEAD_TEACHER"],
+            "related_entity_type": "assessment",
+            "related_entity_id": str(assessment.id),
+        },
+    )
     return assessment
 
 

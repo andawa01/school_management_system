@@ -81,6 +81,8 @@ ENTITY_REFUND_ALLOCATION = "refund_allocation"
 ENTITY_PAYMENT_ADJUSTMENT_REQUEST = "payment_adjustment_request"
 ENTITY_PAYMENT_REVERSAL = "payment_reversal"
 ENTITY_PAYMENT_REVERSAL_ALLOCATION = "payment_reversal_allocation"
+ENTITY_ANNOUNCEMENT = "announcement"
+ENTITY_ACADEMIC_EVENT = "academic_event"
 
 
 def structure_action(entity_type: str, verb: str) -> str:

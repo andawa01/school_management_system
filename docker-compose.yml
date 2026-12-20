@@ -57,10 +57,10 @@ services:
       redis:
         condition: service_healthy
 
-  # Placeholder. The real worker is added in P10 (transactional outbox).
+  # ARQ worker for the notification transactional outbox.
   worker:
     build: ./backend
-    command: python -c "import time; time.sleep(10**9)"
+    command: arq app.worker.WorkerSettings
     environment:
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-school_app}:${POSTGRES_PASSWORD:-school_app}@postgres:5432/${POSTGRES_DB:-school_management}
       REDIS_URL: redis://redis:6379/0
