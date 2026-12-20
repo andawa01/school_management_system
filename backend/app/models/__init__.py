@@ -74,6 +74,9 @@ from app.models.identity import (
     UserRoleAssignment,
 )
 
+# Import operations models.
+from app.models.operations import BackupRecord, RestoreTestRecord
+
 # Import people models.
 from app.models.people import (
     AdmissionNumberCounter,
@@ -125,6 +128,8 @@ __all__ = [
     "Announcement",
     "ReportExport",
     "SavedReportFilter",
+    "BackupRecord",
+    "RestoreTestRecord",
     "AnnouncementAudience",
     "Notification",
     "NotificationDeliveryAttempt",

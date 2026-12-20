@@ -46,4 +46,8 @@ pythonpath = ["."]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 addopts = "-q"
-filterwarnings = ["error::DeprecationWarning"]
+filterwarnings = [
+    "error::DeprecationWarning",
+    # The host/CI images install libharfbuzz-subset0; local machines may not.
+    "ignore:HarfBuzz-Subset will be required by future versions of WeasyPrint.*:DeprecationWarning",
+]

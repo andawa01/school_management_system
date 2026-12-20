@@ -1277,6 +1277,13 @@ Implementation notes:
 
 ARQ remains the actual job queue. Monitoring and application logs remain external operational services.
 
+Implementation notes:
+
+- `backup_records` stores the artifact location, checksum, size and timestamps. It has no user foreign key because backups run as a system job. `restore_test_records` links to the backup record and to the user who ran the drill.
+- `python -m app.cli backup-run` runs a full custom-format `pg_dump` with separate backup database credentials, encrypts the dump with GPG, uploads it to a separate S3-compatible bucket, checks the upload size, and writes audit events. Files older than `BACKUP_RETENTION_DAYS` are pruned after a successful run.
+- `python -m app.cli restore-test` downloads the artifact, checks its SHA-256 checksum, decrypts it, restores it into a temporary database whose name ends with `_restore_test`, verifies the restored tables, drops the temporary database, and records the result.
+- The production Compose `backup` service runs `backup-run` daily. Recovery Point Objective (RPO), Recovery Time Objective (RTO), retention and the recovery procedure are documented in `docs/RUNBOOK.md`.
+
 ---
 
 # 6. Database-wide Engineering Rules
@@ -1393,7 +1400,7 @@ The request endpoint answers `202` for every email, so it does not reveal which 
 - CSRF protection for cookie-authenticated mutations.
 - Origin and Referer validation.
 - Strict CORS allowlist.
-- Login rate limiting.
+- Login rate limiting by email and by source IP.
 - Temporary lockout or throttling after repeated failures.
 - Secure password reset with expiring, single-use tokens.
 - Configurable inactivity expiry.
@@ -1404,6 +1411,9 @@ The request endpoint answers `202` for every email, so it does not reveal which 
 - Hashed single-use recovery codes.
 - Authentication event auditing.
 - Secure HTTP-only cookies.
+- Security response headers and request IDs on every API response.
+- Upload content-signature checks in addition to MIME type and size limits.
+- Production configuration validation rejects DEBUG, insecure cookies, non-HTTPS CORS origins, missing S3 storage, and missing backup encryption or off-site settings.
 - No public staff registration.
 - One-time secure bootstrap for the initial SCHOOL_ADMIN account.
 
@@ -1729,51 +1739,54 @@ Support hot reload, migrations, testing and local environment variables.
 
 ## 12.2 Production environment
 
+`deploy/docker-compose.prod.yml` defines:
+
 ```text
 caddy
-frontend-static
 api
+migrate
 postgres
 redis
 worker
+backup
 ```
 
-Caddy terminates HTTPS and serves static frontend assets while reverse-proxying API requests.
+Caddy terminates HTTPS, serves the static frontend build from the `caddy` image, and reverse-proxies `/api/*` and `/health` to the API. PostgreSQL and Redis have no published host ports. Security headers and JSON access logs are configured in `deploy/Caddyfile`.
 
 ## 12.3 Production process
 
 - Run FastAPI behind Caddy.
-- Use Gunicorn with Uvicorn workers.
+- Use Gunicorn with Uvicorn workers (`API_WORKERS`).
 - Benchmark worker counts.
-- Run Alembic migrations through a separate deployment job.
+- Run Alembic migrations through the one-shot `migrate` Compose service before API and worker start.
 - Never run migrations independently in every API worker.
-- Use health checks and graceful shutdown.
+- Use Compose health checks and graceful shutdown.
 
 ## 12.4 Backups
 
-- Daily PostgreSQL backups.
-- Encrypted off-site backup copies.
-- Defined retention policy.
-- Regular restore testing.
-- Point-in-time recovery where supported and justified.
-- Separate backup credentials.
-- Define Recovery Point Objective (RPO) and Recovery Time Objective (RTO) before production.
+- Daily PostgreSQL backups through the `backup` service and `python -m app.cli backup-run`.
+- GPG-encrypted off-site copy in a separate S3-compatible bucket or prefix.
+- Retention through `BACKUP_RETENTION_DAYS`; records remain in `backup_records`.
+- Regular restore drills through `python -m app.cli restore-test` into a temporary `*_restore_test` database, recorded in `restore_test_records`.
+- Point-in-time recovery where supported and justified (not configured initially).
+- Separate `backup_user` database credentials with read-only data access.
+- Initial RPO is the backup interval (24 hours by default); RTO target is 4 hours. See `docs/RUNBOOK.md` for the recovery procedure and review schedule.
 
 ## 12.5 Monitoring
 
 Monitor:
 
-- API availability and error rates.
-- Response times.
+- API availability and error rates through `/health` and `/api/v1/health`.
+- Response times through structured `http_request` logs with `duration_ms` and `X-Request-ID`.
 - Database connections and slow queries.
 - Redis memory and queue depth.
 - Failed background jobs.
 - Payment reconciliation failures.
 - Disk and storage capacity.
-- Backup completion and verification.
-- Suspicious login activity.
+- Backup completion and verification records.
+- Suspicious login activity in `audit_logs` and `login_attempts`.
 
-Use structured JSON logs and centralized error monitoring. Logs must not contain secrets or unnecessary personal data.
+Use structured JSON logs and centralized error monitoring. Logs must not contain secrets or unnecessary personal data. `app/core/logging.py` redacts sensitive log fields. Alert thresholds and the logging pipeline requirements are documented in `docs/RUNBOOK.md`.
 
 ## 12.6 File storage
 

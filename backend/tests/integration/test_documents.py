@@ -181,6 +181,24 @@ async def test_empty_file_is_rejected(
     assert response.status_code == 400
 
 
+async def test_disguised_file_content_is_rejected(
+    client: AsyncClient,
+    db_session: AsyncSession,
+) -> None:
+    await login_admin(client, db_session)
+    student = await create_student(client)
+
+    response = await upload_student_document(
+        client,
+        student["id"],
+        filename="fake.pdf",
+        content=b"this is not a PDF",
+        content_type="application/pdf",
+    )
+    assert response.status_code == 400
+    assert "content" in response.json()["detail"].lower()
+
+
 async def test_delete_student_document(
     client: AsyncClient,
     db_session: AsyncSession,

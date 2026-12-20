@@ -5,7 +5,9 @@ download goes through this service, so the API can authorize it.
 """
 
 import hashlib
+import io
 import uuid
+import zipfile
 from pathlib import Path
 from typing import Any
 
@@ -33,6 +35,39 @@ def _safe_extension(filename: str) -> str:
     return suffix
 
 
+def _content_matches_type(mime: str, data: bytes) -> bool:
+    """Check basic file signatures so a renamed file cannot pass as PDF/image."""
+
+    if mime == "application/pdf":
+        return data.startswith(b"%PDF-")
+
+    if mime == "image/jpeg":
+        return data.startswith(b"\xff\xd8\xff")
+
+    if mime == "image/png":
+        return data.startswith(b"\x89PNG\r\n\x1a\n")
+
+    docx_mime = (
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    )
+
+    if mime == docx_mime:
+        if not data.startswith(b"PK\x03\x04"):
+            return False
+
+        try:
+            with zipfile.ZipFile(io.BytesIO(data)) as archive:
+                names = set(archive.namelist())
+        except zipfile.BadZipFile:
+            return False
+
+        return "[Content_Types].xml" in names and any(
+            name.startswith("word/") for name in names
+        )
+
+    return False
+
+
 def validate_upload(
     *,
     filename: str | None,
@@ -58,6 +93,9 @@ def validate_upload(
     if len(data) > settings.STORAGE_MAX_FILE_SIZE_BYTES:
         limit_mb = settings.STORAGE_MAX_FILE_SIZE_BYTES // (1024 * 1024)
         raise BadRequestError(f"The file is too large. The limit is {limit_mb} MB.")
+
+    if not _content_matches_type(mime, data):
+        raise BadRequestError("The file content does not match its type.")
 
     return name, mime
 

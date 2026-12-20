@@ -69,6 +69,25 @@ async def recent_failed_attempts(db: AsyncSession, email: str) -> int:
     return int(count or 0)
 
 
+async def recent_failed_attempts_by_ip(
+    db: AsyncSession,
+    ip_address: str,
+) -> int:
+    since = datetime.now(UTC) - timedelta(minutes=settings.LOGIN_FAILURE_WINDOW_MINUTES)
+
+    count = await db.scalar(
+        select(func.count())
+        .select_from(LoginAttempt)
+        .where(
+            LoginAttempt.ip_address == ip_address,
+            LoginAttempt.successful.is_(False),
+            LoginAttempt.attempted_at >= since,
+        )
+    )
+
+    return int(count or 0)
+
+
 async def login(
     db: AsyncSession,
     *,
@@ -85,6 +104,15 @@ async def login(
     if await recent_failed_attempts(db, email) >= settings.LOGIN_MAX_FAILED_ATTEMPTS:
         raise TooManyRequestsError(
             "Too many failed login attempts. Try again later.",
+        )
+
+    if (
+        ip_address
+        and await recent_failed_attempts_by_ip(db, ip_address)
+        >= settings.LOGIN_MAX_FAILED_ATTEMPTS_PER_IP
+    ):
+        raise TooManyRequestsError(
+            "Too many failed login attempts from this address. Try again later.",
         )
 
     user = await identity_service.find_user_by_email(db, email)

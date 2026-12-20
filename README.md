@@ -10,7 +10,7 @@ Backend API and frontend for a school management system.
 | `frontend/` | React + TypeScript + Vite app |
 | `docs/` | Build plan and architecture documents |
 
-Read `docs/BUILD_PLAN.md` for the phase order, and `docs/architecture/architecture.md` for the system design.
+Read `docs/BUILD_PLAN.md` for the phase order, `docs/architecture/architecture.md` for the system design, and `docs/RUNBOOK.md` for production deployment, backups, recovery, monitoring, and operations.
 
 ## Requirements
 
@@ -134,6 +134,17 @@ npm run build
 ```
 
 Install the git hooks once with `pre-commit install`.
+
+## Production deployment
+
+Production Compose, Caddy configuration and the backup service live under `deploy/`. Start from `.env.production.example`. Full steps, recovery procedures and operational checks are in `docs/RUNBOOK.md`.
+
+Backup commands:
+
+```bash
+python -m app.cli backup-run
+python -m app.cli restore-test --backup-id <UUID> --tested-by admin@example.com
+```
 
 ## Branches
 

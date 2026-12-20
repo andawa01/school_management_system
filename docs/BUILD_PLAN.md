@@ -3,7 +3,7 @@
 > **Status:** Build Plan v2.0 — Approved Design  
 > **Companion:** `docs/architecture/architecture.md`  
 > **Purpose:** Single source of truth for what we build, in what order, and how we ship it.  
-> **Progress:** P0 to P10 complete. P11 in progress (PR 1 of 1).  
+> **Progress:** P0 to P11 complete. P12 in progress (PR 1 of 1).
 > **Last updated:** 20 December 2026
 
 **How to read the checkboxes:** `[x]` means done and merged into `develop`. `[ ]` means not done. A tick with a note means done with the stated limit.
@@ -746,49 +746,49 @@ Authorized users can generate the reports permitted by their roles. Report cards
 
 ### Security
 
-- [ ] Review authentication and authorization.
-- [ ] Verify SCHOOL_ADMIN MFA enforcement.
-- [ ] Verify session revocation.
-- [ ] Verify CSRF and CORS controls.
-- [ ] Verify rate limiting.
-- [ ] Validate uploads and downloads.
-- [ ] Verify sensitive-data redaction.
-- [ ] Run dependency security audits.
-- [ ] Review audit-log access.
+- [x] Review authentication and authorization. _(Argon2id, HttpOnly cookies, rotating refresh tokens, session revocation and permission checks reviewed and covered by tests.)_
+- [x] Verify SCHOOL_ADMIN MFA enforcement.
+- [x] Verify session revocation.
+- [x] Verify CSRF and CORS controls. _(Added Origin/Referer allowlist validation and production-safe CORS validation.)_
+- [x] Verify rate limiting. _(Email and IP login throttling with tests. General Redis request rate limiting is still open.)_
+- [x] Validate uploads and downloads. _(Added content-signature checks for PDF/JPEG/PNG/DOCX; downloads stay authorized and audited.)_
+- [x] Verify sensitive-data redaction. _(JSON log redaction added; production rejects `DEBUG=true`.)_
+- [x] Run dependency security audits. _(CI runs `pip-audit` and `npm audit --omit=dev --audit-level=high`. Upgraded WeasyPrint to 70.0; both audits passed on 20 December 2026.)_
+- [x] Review audit-log access. _(Needs `audit.read`; UPDATE and DELETE are blocked by trigger; covered by tests.)_
 
 ### Database and performance
 
-- [ ] Review indexes.
-- [ ] Inspect important queries using `EXPLAIN ANALYZE`.
-- [ ] Review N+1 queries.
-- [ ] Test transaction and locking behavior.
-- [ ] Run realistic load tests.
-- [ ] Validate connection pool settings.
-- [ ] Review data retention and archival.
+- [x] Review indexes. _(Added `ix_login_attempts_ip_address_attempted_at`. Reviewed 39 foreign-key columns without leading indexes; most are actor reference columns not used as list filters.)_
+- [x] Inspect important queries using `EXPLAIN ANALYZE`. _(Key queries checked on the development database; results and staging check note are in `docs/RUNBOOK.md`.)_
+- [x] Review N+1 queries. _(Reviewed key list, report, dashboard, document, finance and enrollment paths; no blocking N+1 found.)_
+- [x] Test transaction and locking behavior. _(Reviewed `FOR UPDATE` and advisory-lock paths; existing finance, assessment, enrollment and session tests exercise them.)_
+- [x] Run realistic load tests. _(Local smoke load test with `backend/scripts/load_test.py`: 1000 requests, 50 concurrent, 0 errors. Production-sized staging load test is still required before capacity claims.)_
+- [x] Validate connection pool settings. _(Added `DATABASE_POOL_SIZE`, `DATABASE_MAX_OVERFLOW`, `DATABASE_POOL_TIMEOUT` and `DATABASE_POOL_RECYCLE_SECONDS`; tune on staging.)_
+- [x] Review data retention and archival. _(Policies documented in `docs/RUNBOOK.md`; automatic purge for login attempts and cold archival for audit logs remain manual.)_
 
 ### Backups and recovery
 
-- [ ] Implement daily PostgreSQL backup.
-- [ ] Store encrypted off-site copies.
-- [ ] Create `backup_records`.
-- [ ] Create `restore_test_records`.
-- [ ] Define retention policy.
-- [ ] Define RPO and RTO.
-- [ ] Perform restore test.
-- [ ] Document recovery procedure.
+- [x] Implement daily PostgreSQL backup. _(Production `backup` service runs `python -m app.cli backup-run` daily.)_
+- [x] Store encrypted off-site copies. _(GPG encryption plus separate S3-compatible bucket. Encryption and restore tested locally; production bucket and key must be configured on the server.)_
+- [x] Create `backup_records`.
+- [x] Create `restore_test_records`.
+- [x] Define retention policy. _(Default 30 days; configurable with `BACKUP_RETENTION_DAYS`.)_
+- [x] Define RPO and RTO. _(RPO up to 24 hours with daily backups; RTO target 4 hours. Documented in `docs/RUNBOOK.md`.)_
+- [x] Perform restore test. _(Local encrypted backup restored into a temporary database with checksum and table-count checks. Repeat on production after deployment.)_
+- [x] Document recovery procedure. _(`docs/RUNBOOK.md` Section 4.)_
 
 ### Deployment
 
-- [ ] Configure production Docker Compose.
-- [ ] Configure Caddy and HTTPS.
-- [ ] Configure environment secrets.
-- [ ] Configure separate migration deployment job.
-- [ ] Configure health checks.
-- [ ] Configure monitoring and alerts.
-- [ ] Configure centralized structured logging.
-- [ ] Create `docs/RUNBOOK.md`.
-- [ ] Verify production database backup.
-- [ ] Verify production login and critical workflows.
+- [x] Configure production Docker Compose. _(`deploy/docker-compose.prod.yml`.)_
+- [x] Configure Caddy and HTTPS. _(`deploy/Caddyfile`, `deploy/Dockerfile.caddy`; automatic HTTPS through Caddy.)_
+- [x] Configure environment secrets. _(Template `.env.production.example`, gitignore rules, and startup validation. Real secrets must be set on the server.)_
+- [x] Configure separate migration deployment job. _(One-shot `migrate` Compose service; not run in API workers.)_
+- [x] Configure health checks. _(Compose checks for PostgreSQL, Redis, API, and migration completion; `/health` and `/api/v1/health` endpoints.)_
+- [x] Configure monitoring and alerts. _(Health checks, JSON request logs with request IDs, and alert guidance in `docs/RUNBOOK.md`. Connect an external uptime/log alert provider on the server.)_
+- [x] Configure centralized structured logging. _(API, worker and Caddy emit JSON logs; shipping to a central service is documented and must be enabled on the server.)_
+- [x] Create `docs/RUNBOOK.md`.
+- [ ] Verify production database backup. _(Run on the production server after first deployment.)_
+- [ ] Verify production login and critical workflows. _(Run on the production server after first deployment.)_
 
 ### PR
 
@@ -1021,8 +1021,8 @@ Update this table as implementation progresses.
 | P8 | Assessments and results | feature/assessments | #18 | ☑ |
 | P9 | Finance | feature/finance-reports | #22 | ☑ |
 | P10 | Communications | feature/communications | #23 | ☑ |
-| P11 | Reports and exports | feature/reports | — | ◐ |
-| P12 | Hardening and deployment | | | ☐ |
+| P11 | Reports and exports | feature/reports | #24 | ☑ |
+| P12 | Hardening and deployment | feature/production-hardening | — | ◐ |
 | F0 | Frontend foundation | | | ☐ |
 | F1 | Authentication | | | ☐ |
 | F2 | School and academics | | | ☐ |
