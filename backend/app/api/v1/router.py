@@ -16,6 +16,7 @@ from app.api.v1 import (
     health,
     mfa,
     password_reset,
+    reports,
     settings,
     staff,
     students,
@@ -64,3 +65,6 @@ api_router.include_router(finance_reports.router)
 api_router.include_router(communications.notifications_router)
 api_router.include_router(communications.announcements_router)
 api_router.include_router(communications.academic_events_router)
+api_router.include_router(reports.reports_router)
+api_router.include_router(reports.report_exports_router)
+api_router.include_router(reports.dashboard_router)

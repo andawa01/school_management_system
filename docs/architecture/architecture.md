@@ -1111,7 +1111,11 @@ Report permissions are enforced server-side. Teachers only see assigned classes 
 
 Financial reports derive from authoritative financial records. Report cards use published results only.
 
-Dashboard totals are calculated initially. Aggregate tables and materialized views are deferred until performance measurements justify them.
+Report endpoints are under `/api/v1/reports`. Teachers only see attendance reports for their assigned classes. Student, academic, staff and financial reports have separate permission checks. Report exports are requested through `POST /api/v1/report-exports`, require `reports.export` and the permission for the chosen report type, and can be downloaded only by their owner. Small exports are generated synchronously. Large exports are left `PENDING` and an ARQ worker generates the file and links it to `stored_files`. Export files expire after `REPORT_EXPORT_EXPIRY_HOURS`; a worker marks them `EXPIRED` and removes the stored file.
+
+Dashboard totals are calculated initially. Aggregate tables and materialized views are deferred until performance measurements justify them. Dashboard summaries are cached briefly with `DASHBOARD_CACHE_TTL_SECONDS`. Each staff role gets its own dashboard view at `GET /api/v1/dashboard`.
+
+Supported report types for exports are `STUDENT_SUMMARY`, `ATTENDANCE_SUMMARY`, `ACADEMIC_SUMMARY`, `REPORT_CARD`, `FINANCIAL_SUMMARY` and `STAFF_SUMMARY`. Formats are `PDF` (WeasyPrint), `XLSX` (openpyxl) and `CSV`.
 
 ## 5.15 Audit and security records
 
@@ -1529,9 +1533,19 @@ POST   /api/v1/payment-reversals
 GET    /api/v1/notifications
 GET    /api/v1/announcements
 
+GET    /api/v1/reports/students
+GET    /api/v1/reports/attendance
 GET    /api/v1/reports/academic
+GET    /api/v1/reports/report-cards
+GET    /api/v1/reports/staff
 GET    /api/v1/reports/financial
+GET    /api/v1/reports/filters
+POST   /api/v1/reports/filters
+DELETE /api/v1/reports/filters/{id}
 POST   /api/v1/report-exports
+GET    /api/v1/report-exports
+GET    /api/v1/report-exports/{id}/download
+GET    /api/v1/dashboard
 ```
 
 M-Pesa endpoints are introduced when provider integration is implemented.

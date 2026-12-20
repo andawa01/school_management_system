@@ -84,6 +84,9 @@ from app.models.people import (
     StudentGuardian,
 )
 
+# Import report models.
+from app.models.reports import ReportExport, SavedReportFilter
+
 # Import security models.
 from app.models.security import (
     AuditLog,
@@ -120,6 +123,8 @@ __all__ = [
     "SystemSetting",
     "AcademicEvent",
     "Announcement",
+    "ReportExport",
+    "SavedReportFilter",
     "AnnouncementAudience",
     "Notification",
     "NotificationDeliveryAttempt",

@@ -111,11 +111,13 @@ async def upload_student_document(
 async def download_student_document(
     student_id: UUID,
     document_id: UUID,
+    request: Request,
     context: ReadStudents,
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> Response:
     """Download a student document after an authorization check."""
 
+    ip_address, user_agent = _details(request)
     document = await documents_service.get_student_document(
         db,
         student_id=student_id,
@@ -123,6 +125,18 @@ async def download_student_document(
     )
     stored = document.stored_file
     content = await documents_service.read_content(stored)
+
+    await audit_service.record_structure_change(
+        db,
+        actor=context.user,
+        ip_address=ip_address,
+        user_agent=user_agent,
+        entity_type=audit_service.ENTITY_STUDENT_DOCUMENT,
+        verb="downloaded",
+        entity_id=document.id,
+        after={"filename": stored.original_filename},
+    )
+    await db.commit()
 
     return Response(
         content=content,
@@ -235,11 +249,13 @@ async def upload_staff_document(
 async def download_staff_document(
     staff_id: UUID,
     document_id: UUID,
+    request: Request,
     context: ManageStaff,
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> Response:
     """Download a staff document after an authorization check."""
 
+    ip_address, user_agent = _details(request)
     document = await documents_service.get_staff_document(
         db,
         staff_id=staff_id,
@@ -247,6 +263,18 @@ async def download_staff_document(
     )
     stored = document.stored_file
     content = await documents_service.read_content(stored)
+
+    await audit_service.record_structure_change(
+        db,
+        actor=context.user,
+        ip_address=ip_address,
+        user_agent=user_agent,
+        entity_type=audit_service.ENTITY_STAFF_DOCUMENT,
+        verb="downloaded",
+        entity_id=document.id,
+        after={"filename": stored.original_filename},
+    )
+    await db.commit()
 
     return Response(
         content=content,

@@ -67,6 +67,11 @@ class Settings(BaseSettings):
     S3_ACCESS_KEY_ID: str | None = None
     S3_SECRET_ACCESS_KEY: str | None = None
     STORAGE_MAX_FILE_SIZE_BYTES: int = 10 * 1024 * 1024
+
+    # Report exports and dashboard cache.
+    REPORT_EXPORT_EXPIRY_HOURS: int = 72
+    REPORT_EXPORT_BACKGROUND_THRESHOLD: int = 500
+    DASHBOARD_CACHE_TTL_SECONDS: int = 30
     STORAGE_ALLOWED_MIME_TYPES: str = (
         "application/pdf,image/jpeg,image/png,"
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
