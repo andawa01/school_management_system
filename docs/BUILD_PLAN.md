@@ -808,19 +808,19 @@ Frontend development is integrated with backend phases. Each workflow should be 
 
 **Branch:** `feature/frontend-foundation`
 
-- [ ] Initialize Vite, React and TypeScript.
-- [ ] Configure strict TypeScript.
-- [ ] Configure Tailwind and shadcn/ui.
-- [ ] Configure ESLint and Prettier.
-- [ ] Configure React Router.
-- [ ] Configure TanStack Query.
-- [ ] Configure generated OpenAPI types.
-- [ ] Configure openapi-fetch.
-- [ ] Configure cookie credentials.
-- [ ] Implement API error handling.
-- [ ] Implement application layout.
-- [ ] Implement sidebar, topbar and breadcrumbs.
-- [ ] Implement reusable form and table components.
+- [x] Initialize Vite, React and TypeScript.
+- [x] Configure strict TypeScript.
+- [x] Configure Tailwind and shadcn/ui.
+- [x] Configure ESLint and Prettier.
+- [x] Configure React Router.
+- [x] Configure TanStack Query.
+- [x] Configure generated OpenAPI types.
+- [x] Configure openapi-fetch.
+- [x] Configure cookie credentials.
+- [x] Implement API error handling.
+- [x] Implement application layout.
+- [x] Implement sidebar, topbar and breadcrumbs.
+- [x] Implement reusable form and table components.
 
 ## F1 — Authentication and Access
 

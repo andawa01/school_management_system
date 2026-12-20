@@ -1,32 +1,54 @@
-# React + TypeScript + Vite
+# Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+React 19, TypeScript, Vite, Tailwind CSS v4 and shadcn/ui for the School Management System.
 
-Currently, two official plugins are available:
+## Requirements
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- Node.js 22
+- The backend API running on `http://localhost:8000`, or Docker Compose from the repository root
 
-## React Compiler
+## Setup
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```bash
+npm install
+npm run dev
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+Vite proxies `/api` and `/health` to `http://localhost:8000` in development. To call the API directly, set `VITE_API_URL` (for example `http://localhost:8000/api/v1`). The Docker Compose service sets this value.
+
+The API uses HttpOnly cookies. Every request sends cookies (`credentials: 'include'`), and unsafe requests add the `X-CSRF-Token` header from the `csrf_token` cookie.
+
+## API types
+
+Types in `src/api/schema.d.ts` are generated from the FastAPI OpenAPI schema. Do not edit that file by hand. With the backend running:
+
+```bash
+npm run generate:api
+```
+
+## Scripts
+
+| Command                | What it does                                  |
+| ---------------------- | --------------------------------------------- |
+| `npm run dev`          | Start the development server                  |
+| `npm run build`        | Typecheck and build for production            |
+| `npm run typecheck`    | Run the TypeScript compiler                   |
+| `npm run lint`         | Run ESLint                                    |
+| `npm run test`         | Run Vitest tests once                         |
+| `npm run test:watch`   | Run Vitest in watch mode                      |
+| `npm run format`       | Format with Prettier                          |
+| `npm run format:check` | Check formatting                              |
+| `npm run generate:api` | Regenerate API types from the running backend |
+
+## Structure
+
+| Path                     | Contents                                                     |
+| ------------------------ | ------------------------------------------------------------ |
+| `src/api/`               | Typed API client, error handling and generated schema types  |
+| `src/app/`               | Router and sidebar navigation definitions                    |
+| `src/components/ui/`     | shadcn/ui primitives                                         |
+| `src/components/layout/` | App layout, sidebar, top bar, breadcrumbs and auth layout    |
+| `src/components/`        | Reusable form field, data table, page header and placeholder |
+| `src/lib/`               | Utilities and the TanStack Query client                      |
+| `src/routes/`            | Route-level pages                                            |
+| `src/features/`          | Feature modules, added per frontend phase                    |
