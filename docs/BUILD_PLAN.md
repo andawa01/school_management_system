@@ -3,7 +3,7 @@
 > **Status:** Build Plan v2.0 — Approved Design  
 > **Companion:** `docs/architecture/architecture.md`  
 > **Purpose:** Single source of truth for what we build, in what order, and how we ship it.  
-> **Progress:** P0 to P9 complete. P10 in progress (PR 1 of 1).  
+> **Progress:** P0 to P10 complete. P11 in progress (PR 1 of 1).  
 > **Last updated:** 20 December 2026
 
 **How to read the checkboxes:** `[x]` means done and merged into `develop`. `[ ]` means not done. A tick with a note means done with the stated limit.
@@ -276,7 +276,7 @@ Split into manageable sub-PRs.
 - [x] Record security events. _(Login, failed login, logout, refresh reuse, MFA verify, enable and disable, password reset.)_
 - [x] Record sensitive administrative changes. _(User creation, deactivation, session revocation.)_
 - [ ] Record important academic and financial changes. _(Waits for the academic and finance modules, P3 to P9.)_
-- [ ] Record export and document access events where required. _(Waits for reports and stored files, P11.)_
+- [x] Record export and document access events where required. _(Report export creation and download, and student and staff document downloads, are audited.)_
 - [x] Prevent ordinary application updates or deletion of audit records. _(Database trigger: UPDATE and DELETE raise an error.)_
 - [x] Implement authorized audit-log access. _(`GET /api/v1/audit-logs`, needs `audit.read`.)_
 
@@ -712,23 +712,23 @@ Business events reliably create in-app notifications. Retries do not create dupl
 
 ### Tasks
 
-- [ ] Implement student reports.
-- [ ] Implement attendance reports.
-- [ ] Implement academic reports.
-- [ ] Implement published report cards.
-- [ ] Implement financial reports.
-- [ ] Implement staff reports.
-- [ ] Implement dashboard summaries.
-- [ ] Create `report_exports`.
-- [ ] Create optional `saved_report_filters`.
-- [ ] Link exports to `stored_files`.
-- [ ] Implement PDF generation using WeasyPrint.
-- [ ] Implement Excel exports.
-- [ ] Implement CSV exports.
-- [ ] Implement background generation for large reports.
-- [ ] Implement export authorization.
-- [ ] Implement export expiry and retention.
-- [ ] Implement dashboard caching where appropriate.
+- [x] Implement student reports. _(Endpoint: `/api/v1/reports/students`.)_
+- [x] Implement attendance reports. _(Endpoint: `/api/v1/reports/attendance`.)_
+- [x] Implement academic reports. _(Endpoint: `/api/v1/reports/academic`. Published results only.)_
+- [x] Implement published report cards. _(Endpoint: `/api/v1/reports/report-cards`. Published results only.)_
+- [x] Implement financial reports. _(Existing `/api/v1/reports/financial/*` endpoints, plus financial report export.)_
+- [x] Implement staff reports. _(Endpoint: `/api/v1/reports/staff`.)_
+- [x] Implement dashboard summaries. _(Endpoint: `/api/v1/dashboard`, role-specific views.)_
+- [x] Create `report_exports`.
+- [x] Create optional `saved_report_filters`.
+- [x] Link exports to `stored_files`.
+- [x] Implement PDF generation using WeasyPrint.
+- [x] Implement Excel exports.
+- [x] Implement CSV exports.
+- [x] Implement background generation for large reports. _(ARQ worker task `generate_report_export`.)_
+- [x] Implement export authorization. _(Permission checks, report access checks and owner-only downloads.)_
+- [x] Implement export expiry and retention. _(Expires after `REPORT_EXPORT_EXPIRY_HOURS`; worker removes files.)_
+- [x] Implement dashboard caching where appropriate. _(Short in-process cache, `DASHBOARD_CACHE_TTL_SECONDS`.)_
 
 ### PR
 
@@ -1020,8 +1020,8 @@ Update this table as implementation progresses.
 | P7 | Attendance | feature/attendance | #17 | ☑ |
 | P8 | Assessments and results | feature/assessments | #18 | ☑ |
 | P9 | Finance | feature/finance-reports | #22 | ☑ |
-| P10 | Communications | feature/communications | — | ◐ |
-| P11 | Reports and exports | | | ☐ |
+| P10 | Communications | feature/communications | #23 | ☑ |
+| P11 | Reports and exports | feature/reports | — | ◐ |
 | P12 | Hardening and deployment | | | ☐ |
 | F0 | Frontend foundation | | | ☐ |
 | F1 | Authentication | | | ☐ |

@@ -814,4 +814,4 @@ async def test_communications_permissions(
 
 def test_worker_settings_are_wired() -> None:
     assert process_notification in WorkerSettings.functions
-    assert len(WorkerSettings.cron_jobs) == 1
+    assert len(WorkerSettings.cron_jobs) >= 1
