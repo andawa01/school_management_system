@@ -3,8 +3,8 @@
 > **Status:** Build Plan v2.0 — Approved Design  
 > **Companion:** `docs/architecture/architecture.md`  
 > **Purpose:** Single source of truth for what we build, in what order, and how we ship it.  
-> **Progress:** P0 to P8 complete. P9 in progress (PR 2 of 4).  
-> **Last updated:** 19 December 2026
+> **Progress:** P0 to P8 complete. P9 in progress (PR 3 of 4).  
+> **Last updated:** 20 December 2026
 
 **How to read the checkboxes:** `[x]` means done and merged into `develop`. `[ ]` means not done. A tick with a note means done with the stated limit.
 
@@ -617,19 +617,19 @@ This phase requires careful transaction and accounting tests.
 
 ### P9.4 — Refunds and reversals
 
-- [ ] Create `refunds`.
-- [ ] Create `refund_allocations`.
-- [ ] Create `payment_adjustment_requests`.
-- [ ] Create `payment_reversals`.
-- [ ] Create `payment_reversal_allocations`.
-- [ ] Implement refund request and approval.
-- [ ] Implement refund processing.
-- [ ] Implement reversal request and approval.
-- [ ] Implement reversal processing.
-- [ ] Prevent over-refunding.
-- [ ] Prevent over-reversal.
-- [ ] Reconcile refund and reversal allocations against invoice balances.
-- [ ] Preserve original payment and allocation history.
+- [x] Create `refunds`.
+- [x] Create `refund_allocations`.
+- [x] Create `payment_adjustment_requests`.
+- [x] Create `payment_reversals`.
+- [x] Create `payment_reversal_allocations`.
+- [x] Implement refund request and approval. _(A different user reviews each request.)_
+- [x] Implement refund processing.
+- [x] Implement reversal request and approval.
+- [x] Implement reversal processing.
+- [x] Prevent over-refunding. _(Pending and approved refunds hold the amount.)_
+- [x] Prevent over-reversal.
+- [x] Reconcile refund and reversal allocations against invoice balances.
+- [x] Preserve original payment and allocation history.
 
 ### P9.5 — Financial reports and tests
 
@@ -1019,7 +1019,7 @@ Update this table as implementation progresses.
 | P6 | Timetable | feature/timetable | #16 | ☑ |
 | P7 | Attendance | feature/attendance | #17 | ☑ |
 | P8 | Assessments and results | feature/assessments | #18 | ☑ |
-| P9 | Finance | feature/finance-payments | — | ◐ |
+| P9 | Finance | feature/finance-refunds | — | ◐ |
 | P10 | Communications | | | ☐ |
 | P11 | Reports and exports | | | ☐ |
 | P12 | Hardening and deployment | | | ☐ |

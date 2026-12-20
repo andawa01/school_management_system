@@ -102,6 +102,33 @@ async def login_admin(client: AsyncClient, db_session: AsyncSession) -> User:
     return admin
 
 
+async def login_existing_admin(client: AsyncClient) -> None:
+    assert ADMIN_TOTP_SECRET is not None
+    body = (
+        await client.post(
+            "/api/v1/auth/login",
+            json={"email": ADMIN_EMAIL, "password": PASSWORD},
+        )
+    ).json()
+    verify = await client.post(
+        "/api/v1/auth/mfa/verify",
+        json={
+            "challenge_token": body["challenge_token"],
+            "code": mfa_core.current_totp(ADMIN_TOTP_SECRET),
+        },
+    )
+    assert verify.status_code == 200, verify.text
+
+
+async def login_existing_account(client: AsyncClient, *, email: str) -> None:
+    response = await client.post(
+        "/api/v1/auth/login",
+        json={"email": email, "password": PASSWORD},
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["status"] == "authenticated", response.text
+
+
 async def login_role(
     client: AsyncClient,
     db_session: AsyncSession,
@@ -110,12 +137,7 @@ async def login_role(
     role: str,
 ) -> User:
     user = await create_account(db_session, email=email, role=role)
-    response = await client.post(
-        "/api/v1/auth/login",
-        json={"email": email, "password": PASSWORD},
-    )
-    assert response.status_code == 200, response.text
-    assert response.json()["status"] == "authenticated", response.text
+    await login_existing_account(client, email=email)
     return user
 
 
@@ -1312,3 +1334,572 @@ async def test_payment_permissions(
         {"invoice_id": invoice["id"], "amount": "1500.00"},
     )
     assert allocated.status_code == 201, allocated.text
+
+
+# --- Refunds and reversals ----------------------------------------------
+
+
+async def setup_paid_invoice(
+    client: AsyncClient,
+    base: dict[str, Any],
+    *,
+    amount: str = "5000.00",
+) -> dict[str, Any]:
+    category = await create_category(client)
+    structure = await create_structure(client, base)
+    await add_item(client, structure["id"], category["id"], amount=amount)
+    invoice = await issue_invoice_for(client, base, structure["id"])
+    method = await create_method(client)
+    payment = await record_payment(
+        client,
+        base,
+        method["id"],
+        amount=amount,
+        reference=f"PAY-{uuid4().hex[:8]}",
+    )
+    assert payment.status_code == 201, payment.text
+    payment_id = payment.json()["id"]
+    allocation = await post_json(
+        client,
+        f"/api/v1/payments/{payment_id}/allocations",
+        {"invoice_id": invoice["id"], "amount": amount},
+    )
+    assert allocation.status_code == 201, allocation.text
+    return {
+        "invoice": invoice,
+        "method": method,
+        "payment_id": payment_id,
+        "allocation_id": allocation.json()["id"],
+    }
+
+
+async def request_refund(
+    client: AsyncClient,
+    payment_id: str,
+    *,
+    amount: str,
+    reason: str = "Overpayment",
+) -> Any:
+    return await post_json(
+        client,
+        f"/api/v1/payments/{payment_id}/refunds",
+        {"amount": amount, "reason": reason},
+    )
+
+
+async def test_refund_workflow_and_limits(
+    client: AsyncClient,
+    db_session: AsyncSession,
+) -> None:
+    await login_admin(client, db_session)
+    base = await setup_finance_base(db_session)
+    scenario = await setup_paid_invoice(client, base, amount="5000.00")
+    payment_id = scenario["payment_id"]
+    invoice_id = scenario["invoice"]["id"]
+
+    first = await request_refund(client, payment_id, amount="2000.00")
+    assert first.status_code == 201, first.text
+    refund_one = first.json()
+    assert refund_one["status"] == "PENDING"
+    assert refund_one["refund_reference"].startswith(f"RFD-{TODAY.year}-")
+    assert refund_one["approved_by"] is None
+    assert refund_one["processed_by"] is None
+
+    too_much = await request_refund(client, payment_id, amount="4000.00")
+    assert too_much.status_code == 400
+
+    second = await request_refund(client, payment_id, amount="3000.00")
+    assert second.status_code == 201, second.text
+    refund_two = second.json()
+
+    no_room = await request_refund(client, payment_id, amount="1.00")
+    assert no_room.status_code == 400
+
+    own_review = await post_json(
+        client,
+        f"/api/v1/refunds/{refund_one['id']}/review",
+        {"approve": True},
+    )
+    assert own_review.status_code == 403
+
+    await login_role(
+        client,
+        db_session,
+        email="accountant@example.com",
+        role="ACCOUNTANT",
+    )
+    approved = await post_json(
+        client,
+        f"/api/v1/refunds/{refund_one['id']}/review",
+        {"approve": True},
+    )
+    assert approved.status_code == 200, approved.text
+    assert approved.json()["status"] == "APPROVED"
+    assert approved.json()["approved_by"] is not None
+
+    processed = await post_json(
+        client,
+        f"/api/v1/refunds/{refund_one['id']}/process",
+    )
+    assert processed.status_code == 200, processed.text
+    done = processed.json()
+    assert done["status"] == "COMPLETED"
+    assert done["processed_by"] is not None
+    assert done["processed_at"] is not None
+    assert len(done["allocations"]) == 1
+    assert money(done["allocations"][0]["amount"]) == Decimal("2000.00")
+    assert done["allocations"][0]["payment_allocation_id"] == scenario["allocation_id"]
+
+    read_invoice = await client.get(f"/api/v1/invoices/{invoice_id}")
+    assert read_invoice.json()["status"] == "PARTIALLY_PAID"
+    assert money(read_invoice.json()["balance"]) == Decimal("2000.00")
+
+    processed_again = await post_json(
+        client,
+        f"/api/v1/refunds/{refund_one['id']}/process",
+    )
+    assert processed_again.status_code == 409
+    review_done = await post_json(
+        client,
+        f"/api/v1/refunds/{refund_one['id']}/review",
+        {"approve": True},
+    )
+    assert review_done.status_code == 409
+
+    rejected = await post_json(
+        client,
+        f"/api/v1/refunds/{refund_two['id']}/review",
+        {"approve": False},
+    )
+    assert rejected.status_code == 200, rejected.text
+    assert rejected.json()["status"] == "REJECTED"
+    reject_process = await post_json(
+        client,
+        f"/api/v1/refunds/{refund_two['id']}/process",
+    )
+    assert reject_process.status_code == 409
+
+    await login_existing_admin(client)
+    third = await request_refund(client, payment_id, amount="3000.00")
+    assert third.status_code == 201, third.text
+    refund_three = third.json()
+
+    await login_existing_account(client, email="accountant@example.com")
+    approved_three = await post_json(
+        client,
+        f"/api/v1/refunds/{refund_three['id']}/review",
+        {"approve": True},
+    )
+    assert approved_three.status_code == 200, approved_three.text
+    processed_three = await post_json(
+        client,
+        f"/api/v1/refunds/{refund_three['id']}/process",
+    )
+    assert processed_three.status_code == 200, processed_three.text
+    assert len(processed_three.json()["allocations"]) == 1
+    assert money(processed_three.json()["allocations"][0]["amount"]) == Decimal(
+        "3000.00",
+    )
+
+    read_invoice = await client.get(f"/api/v1/invoices/{invoice_id}")
+    assert read_invoice.json()["status"] == "ISSUED"
+    assert money(read_invoice.json()["balance"]) == Decimal("5000.00")
+
+    read_payment = await client.get(f"/api/v1/payments/{payment_id}")
+    assert len(read_payment.json()["allocations"]) == 1
+    assert money(read_payment.json()["allocations"][0]["amount_allocated"]) == Decimal(
+        "5000.00",
+    )
+    assert money(read_payment.json()["unallocated_amount"]) == Decimal("0.00")
+
+    completed = await client.get("/api/v1/refunds", params={"status": "COMPLETED"})
+    assert completed.status_code == 200
+    assert len(completed.json()) == 2
+    listed = await client.get("/api/v1/refunds", params={"payment_id": payment_id})
+    assert len(listed.json()) == 3
+
+
+async def test_refund_unallocated_funds(
+    client: AsyncClient,
+    db_session: AsyncSession,
+) -> None:
+    await login_admin(client, db_session)
+    base = await setup_finance_base(db_session)
+
+    category = await create_category(client)
+    structure = await create_structure(client, base)
+    await add_item(client, structure["id"], category["id"], amount="5000.00")
+    invoice = await issue_invoice_for(client, base, structure["id"])
+    method = await create_method(client)
+    payment = await record_payment(
+        client,
+        base,
+        method["id"],
+        amount="5000.00",
+        reference=f"PAY-{uuid4().hex[:8]}",
+    )
+    payment_id = payment.json()["id"]
+    allocation = await post_json(
+        client,
+        f"/api/v1/payments/{payment_id}/allocations",
+        {"invoice_id": invoice["id"], "amount": "2000.00"},
+    )
+    assert allocation.status_code == 201, allocation.text
+
+    refund = await request_refund(client, payment_id, amount="4000.00")
+    assert refund.status_code == 201, refund.text
+    refund_id = refund.json()["id"]
+
+    await login_role(
+        client,
+        db_session,
+        email="accountant@example.com",
+        role="ACCOUNTANT",
+    )
+    assert (
+        await post_json(
+            client,
+            f"/api/v1/refunds/{refund_id}/review",
+            {"approve": True},
+        )
+    ).status_code == 200
+    processed = await post_json(client, f"/api/v1/refunds/{refund_id}/process")
+    assert processed.status_code == 200, processed.text
+    allocations = processed.json()["allocations"]
+    assert len(allocations) == 1
+    assert money(allocations[0]["amount"]) == Decimal("2000.00")
+
+    read_invoice = await client.get(f"/api/v1/invoices/{invoice['id']}")
+    assert read_invoice.json()["status"] == "ISSUED"
+    assert money(read_invoice.json()["balance"]) == Decimal("5000.00")
+
+    read_payment = await client.get(f"/api/v1/payments/{payment_id}")
+    assert len(read_payment.json()["allocations"]) == 1
+    assert money(read_payment.json()["allocations"][0]["amount_allocated"]) == Decimal(
+        "2000.00",
+    )
+    assert money(read_payment.json()["unallocated_amount"]) == Decimal("1000.00")
+
+    await login_existing_admin(client)
+    too_much = await request_refund(client, payment_id, amount="2000.00")
+    assert too_much.status_code == 400
+    last = await request_refund(client, payment_id, amount="1000.00")
+    assert last.status_code == 201, last.text
+
+
+async def test_reversal_workflow_and_limits(
+    client: AsyncClient,
+    db_session: AsyncSession,
+) -> None:
+    await login_admin(client, db_session)
+    base = await setup_finance_base(db_session)
+    scenario = await setup_paid_invoice(client, base, amount="5000.00")
+    payment_id = scenario["payment_id"]
+    invoice_id = scenario["invoice"]["id"]
+    allocation_id = scenario["allocation_id"]
+
+    created = await post_json(
+        client,
+        f"/api/v1/payments/{payment_id}/adjustment-requests",
+        {"request_type": "REVERSAL", "reason": "Cheque bounced"},
+    )
+    assert created.status_code == 201, created.text
+    adjustment_request = created.json()
+    assert adjustment_request["status"] == "PENDING"
+
+    duplicate = await post_json(
+        client,
+        f"/api/v1/payments/{payment_id}/adjustment-requests",
+        {"request_type": "REVERSAL", "reason": "Again"},
+    )
+    assert duplicate.status_code == 409
+
+    own_review = await post_json(
+        client,
+        f"/api/v1/payment-adjustment-requests/{adjustment_request['id']}/review",
+        {"approve": True},
+    )
+    assert own_review.status_code == 403
+
+    await login_role(
+        client,
+        db_session,
+        email="accountant@example.com",
+        role="ACCOUNTANT",
+    )
+    approved = await post_json(
+        client,
+        f"/api/v1/payment-adjustment-requests/{adjustment_request['id']}/review",
+        {"approve": True, "review_comment": "Checked with bank"},
+    )
+    assert approved.status_code == 200, approved.text
+    assert approved.json()["status"] == "APPROVED"
+    assert approved.json()["reviewed_by"] is not None
+    assert approved.json()["reviewed_at"] is not None
+    assert approved.json()["review_comment"] == "Checked with bank"
+
+    correction = await post_json(
+        client,
+        f"/api/v1/payments/{payment_id}/adjustment-requests",
+        {"request_type": "CORRECTION", "reason": "Fix reference"},
+    )
+    assert correction.status_code == 201, correction.text
+    await login_existing_admin(client)
+    correction_review = await post_json(
+        client,
+        f"/api/v1/payment-adjustment-requests/{correction.json()['id']}/review",
+        {"approve": True},
+    )
+    assert correction_review.status_code == 200, correction_review.text
+    correction_reversal = await post_json(
+        client,
+        f"/api/v1/payment-adjustment-requests/{correction.json()['id']}/reversal",
+        {"amount": "100.00"},
+    )
+    assert correction_reversal.status_code == 400
+
+    reversal = await post_json(
+        client,
+        f"/api/v1/payment-adjustment-requests/{adjustment_request['id']}/reversal",
+        {"amount": "2000.00"},
+    )
+    assert reversal.status_code == 201, reversal.text
+    reversal_body = reversal.json()
+    assert money(reversal_body["amount"]) == Decimal("2000.00")
+    assert reversal_body["reason"] == "Cheque bounced"
+    assert reversal_body["processed_by"] is not None
+    assert len(reversal_body["allocations"]) == 1
+    assert money(reversal_body["allocations"][0]["amount"]) == Decimal("2000.00")
+    assert reversal_body["allocations"][0]["payment_allocation_id"] == allocation_id
+
+    again = await post_json(
+        client,
+        f"/api/v1/payment-adjustment-requests/{adjustment_request['id']}/reversal",
+        {"amount": "100.00"},
+    )
+    assert again.status_code == 409
+
+    read_payment = await client.get(f"/api/v1/payments/{payment_id}")
+    assert read_payment.json()["status"] == "PARTIALLY_REVERSED"
+    assert len(read_payment.json()["allocations"]) == 1
+    assert money(read_payment.json()["allocations"][0]["amount_allocated"]) == Decimal(
+        "5000.00",
+    )
+    assert money(read_payment.json()["unallocated_amount"]) == Decimal("0.00")
+
+    read_invoice = await client.get(f"/api/v1/invoices/{invoice_id}")
+    assert read_invoice.json()["status"] == "PARTIALLY_PAID"
+    assert money(read_invoice.json()["balance"]) == Decimal("2000.00")
+
+    second_request = await post_json(
+        client,
+        f"/api/v1/payments/{payment_id}/adjustment-requests",
+        {"request_type": "REVERSAL", "reason": "Second bounce"},
+    )
+    assert second_request.status_code == 201, second_request.text
+    await login_existing_account(client, email="accountant@example.com")
+    assert (
+        await post_json(
+            client,
+            f"/api/v1/payment-adjustment-requests/{second_request.json()['id']}/review",
+            {"approve": True},
+        )
+    ).status_code == 200
+    too_much = await post_json(
+        client,
+        f"/api/v1/payment-adjustment-requests/{second_request.json()['id']}/reversal",
+        {"amount": "4000.00"},
+    )
+    assert too_much.status_code == 400
+    final = await post_json(
+        client,
+        f"/api/v1/payment-adjustment-requests/{second_request.json()['id']}/reversal",
+        {"amount": "3000.00"},
+    )
+    assert final.status_code == 201, final.text
+
+    read_payment = await client.get(f"/api/v1/payments/{payment_id}")
+    assert read_payment.json()["status"] == "REVERSED"
+    assert money(read_payment.json()["unallocated_amount"]) == Decimal("0.00")
+    read_invoice = await client.get(f"/api/v1/invoices/{invoice_id}")
+    assert read_invoice.json()["status"] == "ISSUED"
+    assert money(read_invoice.json()["balance"]) == Decimal("5000.00")
+
+    refund_blocked = await request_refund(client, payment_id, amount="100.00")
+    assert refund_blocked.status_code == 409
+    request_blocked = await post_json(
+        client,
+        f"/api/v1/payments/{payment_id}/adjustment-requests",
+        {"request_type": "REVERSAL", "reason": "No more"},
+    )
+    assert request_blocked.status_code == 409
+
+
+async def test_refund_and_reversal_reconcile(
+    client: AsyncClient,
+    db_session: AsyncSession,
+) -> None:
+    await login_admin(client, db_session)
+    base = await setup_finance_base(db_session)
+
+    category = await create_category(client)
+    structure = await create_structure(client, base)
+    await add_item(client, structure["id"], category["id"], amount="5000.00")
+    invoice = await issue_invoice_for(client, base, structure["id"])
+    method = await create_method(client)
+    payment = await record_payment(
+        client,
+        base,
+        method["id"],
+        amount="3000.00",
+        reference=f"PAY-{uuid4().hex[:8]}",
+    )
+    payment_id = payment.json()["id"]
+    allocation = await post_json(
+        client,
+        f"/api/v1/payments/{payment_id}/allocations",
+        {"invoice_id": invoice["id"], "amount": "1000.00"},
+    )
+    assert allocation.status_code == 201, allocation.text
+
+    refund = await request_refund(client, payment_id, amount="2000.00")
+    assert refund.status_code == 201, refund.text
+    refund_id = refund.json()["id"]
+
+    reversal_request = await post_json(
+        client,
+        f"/api/v1/payments/{payment_id}/adjustment-requests",
+        {"request_type": "REVERSAL", "reason": "Bank return"},
+    )
+    assert reversal_request.status_code == 201, reversal_request.text
+    request_id = reversal_request.json()["id"]
+
+    await login_role(
+        client,
+        db_session,
+        email="accountant@example.com",
+        role="ACCOUNTANT",
+    )
+    assert (
+        await post_json(
+            client,
+            f"/api/v1/payment-adjustment-requests/{request_id}/review",
+            {"approve": True},
+        )
+    ).status_code == 200
+    over = await post_json(
+        client,
+        f"/api/v1/payment-adjustment-requests/{request_id}/reversal",
+        {"amount": "1500.00"},
+    )
+    assert over.status_code == 400
+    reversal = await post_json(
+        client,
+        f"/api/v1/payment-adjustment-requests/{request_id}/reversal",
+        {"amount": "1000.00"},
+    )
+    assert reversal.status_code == 201, reversal.text
+    reversal_body = reversal.json()
+    assert len(reversal_body["allocations"]) == 1
+    assert money(reversal_body["allocations"][0]["amount"]) == Decimal("1000.00")
+
+    assert (
+        await post_json(
+            client,
+            f"/api/v1/refunds/{refund_id}/review",
+            {"approve": True},
+        )
+    ).status_code == 200
+    processed = await post_json(client, f"/api/v1/refunds/{refund_id}/process")
+    assert processed.status_code == 200, processed.text
+    assert processed.json()["allocations"] == []
+
+    read_invoice = await client.get(f"/api/v1/invoices/{invoice['id']}")
+    assert read_invoice.json()["status"] == "ISSUED"
+    assert money(read_invoice.json()["balance"]) == Decimal("5000.00")
+
+    read_payment = await client.get(f"/api/v1/payments/{payment_id}")
+    assert len(read_payment.json()["allocations"]) == 1
+    assert money(read_payment.json()["allocations"][0]["amount_allocated"]) == Decimal(
+        "1000.00",
+    )
+    assert money(read_payment.json()["unallocated_amount"]) == Decimal("0.00")
+
+
+async def test_refund_and_reversal_permissions(
+    client: AsyncClient,
+    db_session: AsyncSession,
+) -> None:
+    await login_admin(client, db_session)
+    base = await setup_finance_base(db_session)
+    scenario = await setup_paid_invoice(client, base, amount="4000.00")
+    payment_id = scenario["payment_id"]
+
+    await login_role(client, db_session, email="teacher@example.com", role="TEACHER")
+    assert (await client.get("/api/v1/refunds")).status_code == 403
+    assert (await client.get("/api/v1/payment-adjustment-requests")).status_code == 403
+    teacher_refund = await request_refund(client, payment_id, amount="1000.00")
+    assert teacher_refund.status_code == 403
+    teacher_request = await post_json(
+        client,
+        f"/api/v1/payments/{payment_id}/adjustment-requests",
+        {"request_type": "REVERSAL", "reason": "No"},
+    )
+    assert teacher_request.status_code == 403
+
+    await login_role(
+        client,
+        db_session,
+        email="receptionist@example.com",
+        role="RECEPTIONIST",
+    )
+    assert (await client.get("/api/v1/refunds")).status_code == 403
+
+    await login_role(
+        client,
+        db_session,
+        email="accountant@example.com",
+        role="ACCOUNTANT",
+    )
+    refund = await request_refund(client, payment_id, amount="1000.00")
+    assert refund.status_code == 201, refund.text
+    refund_id = refund.json()["id"]
+    own_review = await post_json(
+        client,
+        f"/api/v1/refunds/{refund_id}/review",
+        {"approve": True},
+    )
+    assert own_review.status_code == 403
+
+    await login_existing_admin(client)
+    approved = await post_json(
+        client,
+        f"/api/v1/refunds/{refund_id}/review",
+        {"approve": True},
+    )
+    assert approved.status_code == 200, approved.text
+    processed = await post_json(client, f"/api/v1/refunds/{refund_id}/process")
+    assert processed.status_code == 200, processed.text
+
+    await login_existing_account(client, email="accountant@example.com")
+    adjustment_request = await post_json(
+        client,
+        f"/api/v1/payments/{payment_id}/adjustment-requests",
+        {"request_type": "REVERSAL", "reason": "Wrong entry"},
+    )
+    assert adjustment_request.status_code == 201, adjustment_request.text
+    request_id = adjustment_request.json()["id"]
+
+    await login_existing_admin(client)
+    reviewed = await post_json(
+        client,
+        f"/api/v1/payment-adjustment-requests/{request_id}/review",
+        {"approve": True},
+    )
+    assert reviewed.status_code == 200, reviewed.text
+    reversal = await post_json(
+        client,
+        f"/api/v1/payment-adjustment-requests/{request_id}/reversal",
+        {"amount": "1000.00"},
+    )
+    assert reversal.status_code == 201, reversal.text

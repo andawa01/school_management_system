@@ -44,9 +44,14 @@ from app.models.finance import (
     InvoiceAdjustment,
     InvoiceItem,
     Payment,
+    PaymentAdjustmentRequest,
     PaymentAllocation,
     PaymentMethod,
+    PaymentReversal,
+    PaymentReversalAllocation,
     PaymentTransaction,
+    Refund,
+    RefundAllocation,
 )
 
 # Import identity models.
@@ -142,7 +147,12 @@ __all__ = [
     "InvoiceAdjustment",
     "InvoiceItem",
     "Payment",
+    "PaymentAdjustmentRequest",
     "PaymentAllocation",
     "PaymentMethod",
+    "PaymentReversal",
+    "PaymentReversalAllocation",
     "PaymentTransaction",
+    "Refund",
+    "RefundAllocation",
 ]

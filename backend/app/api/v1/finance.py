@@ -10,6 +10,8 @@ from app.api.deps import AuthContext, require_permission
 from app.core.database import get_db
 from app.models.finance import Invoice, Payment
 from app.schemas.finance import (
+    AdjustmentRequestStatus,
+    AdjustmentRequestType,
     FeeCategoryCreate,
     FeeCategoryResponse,
     FeeCategoryUpdate,
@@ -27,6 +29,9 @@ from app.schemas.finance import (
     InvoiceCreate,
     InvoiceResponse,
     InvoiceStatus,
+    PaymentAdjustmentRequestCreate,
+    PaymentAdjustmentRequestResponse,
+    PaymentAdjustmentRequestReview,
     PaymentAllocationCreate,
     PaymentAllocationResponse,
     PaymentCreate,
@@ -34,7 +39,13 @@ from app.schemas.finance import (
     PaymentMethodResponse,
     PaymentMethodUpdate,
     PaymentResponse,
+    PaymentReversalCreate,
+    PaymentReversalResponse,
     PaymentStatus,
+    RefundCreate,
+    RefundResponse,
+    RefundReview,
+    RefundStatus,
 )
 from app.services import academics_service, audit_service, finance_service
 
@@ -44,6 +55,11 @@ fee_discounts_router = APIRouter(prefix="/fee-discounts", tags=["finance"])
 invoices_router = APIRouter(prefix="/invoices", tags=["finance"])
 payment_methods_router = APIRouter(prefix="/payment-methods", tags=["finance"])
 payments_router = APIRouter(prefix="/payments", tags=["finance"])
+refunds_router = APIRouter(prefix="/refunds", tags=["finance"])
+adjustment_requests_router = APIRouter(
+    prefix="/payment-adjustment-requests",
+    tags=["finance"],
+)
 
 ReadFinance = Annotated[
     AuthContext,
@@ -64,6 +80,18 @@ RecordPayments = Annotated[
 AllocatePayments = Annotated[
     AuthContext,
     Depends(require_permission("finance.payment.allocate")),
+]
+RequestRefunds = Annotated[
+    AuthContext,
+    Depends(require_permission("finance.refund.request")),
+]
+ApproveRefunds = Annotated[
+    AuthContext,
+    Depends(require_permission("finance.refund.approve")),
+]
+ApproveReversals = Annotated[
+    AuthContext,
+    Depends(require_permission("finance.reversal.approve")),
 ]
 
 
@@ -885,3 +913,287 @@ async def allocate_payment(
 
     await db.commit()
     return PaymentAllocationResponse.model_validate(allocation)
+
+
+# --- Refunds ------------------------------------------------------------
+
+
+@payments_router.post(
+    "/{payment_id}/refunds",
+    response_model=RefundResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def create_refund(
+    payment_id: UUID,
+    payload: RefundCreate,
+    request: Request,
+    context: RequestRefunds,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> RefundResponse:
+    ip_address, user_agent = _details(request)
+    refund = await finance_service.create_refund(
+        db,
+        payment_id,
+        amount=payload.amount,
+        reason=payload.reason,
+        actor=context.user,
+    )
+
+    await audit_service.record_structure_change(
+        db,
+        actor=context.user,
+        ip_address=ip_address,
+        user_agent=user_agent,
+        entity_type=audit_service.ENTITY_REFUND,
+        verb="created",
+        entity_id=refund.id,
+        after=academics_service.snapshot(refund),
+    )
+
+    await db.commit()
+    return RefundResponse.model_validate(refund)
+
+
+@refunds_router.get("", response_model=list[RefundResponse])
+async def list_refunds(
+    context: ReadFinance,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    payment_id: Annotated[UUID | None, Query()] = None,
+    status_filter: Annotated[RefundStatus | None, Query(alias="status")] = None,
+) -> list[RefundResponse]:
+    refunds = await finance_service.list_refunds(
+        db,
+        payment_id=payment_id,
+        status=status_filter,
+    )
+    return [RefundResponse.model_validate(item) for item in refunds]
+
+
+@refunds_router.get("/{refund_id}", response_model=RefundResponse)
+async def read_refund(
+    refund_id: UUID,
+    context: ReadFinance,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> RefundResponse:
+    refund = await finance_service.get_refund(db, refund_id)
+    return RefundResponse.model_validate(refund)
+
+
+@refunds_router.post("/{refund_id}/review", response_model=RefundResponse)
+async def review_refund(
+    refund_id: UUID,
+    payload: RefundReview,
+    request: Request,
+    context: ApproveRefunds,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> RefundResponse:
+    ip_address, user_agent = _details(request)
+    before = await finance_service.get_refund(db, refund_id)
+    before_data = academics_service.snapshot(before)
+
+    refund = await finance_service.review_refund(
+        db,
+        refund_id,
+        reviewer=context.user,
+        approve=payload.approve,
+    )
+
+    await audit_service.record_structure_change(
+        db,
+        actor=context.user,
+        ip_address=ip_address,
+        user_agent=user_agent,
+        entity_type=audit_service.ENTITY_REFUND,
+        verb="approved" if payload.approve else "rejected",
+        entity_id=refund.id,
+        before=before_data,
+        after=academics_service.snapshot(refund),
+    )
+
+    await db.commit()
+    return RefundResponse.model_validate(refund)
+
+
+@refunds_router.post("/{refund_id}/process", response_model=RefundResponse)
+async def process_refund(
+    refund_id: UUID,
+    request: Request,
+    context: ApproveRefunds,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> RefundResponse:
+    ip_address, user_agent = _details(request)
+    before = await finance_service.get_refund(db, refund_id)
+    before_data = academics_service.snapshot(before)
+
+    refund = await finance_service.process_refund(
+        db,
+        refund_id,
+        actor=context.user,
+    )
+
+    await audit_service.record_structure_change(
+        db,
+        actor=context.user,
+        ip_address=ip_address,
+        user_agent=user_agent,
+        entity_type=audit_service.ENTITY_REFUND,
+        verb="processed",
+        entity_id=refund.id,
+        before=before_data,
+        after=academics_service.snapshot(refund),
+    )
+
+    await db.commit()
+    return RefundResponse.model_validate(refund)
+
+
+# --- Payment adjustment requests and reversals --------------------------
+
+
+@payments_router.post(
+    "/{payment_id}/adjustment-requests",
+    response_model=PaymentAdjustmentRequestResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def create_adjustment_request(
+    payment_id: UUID,
+    payload: PaymentAdjustmentRequestCreate,
+    request: Request,
+    context: RequestRefunds,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> PaymentAdjustmentRequestResponse:
+    ip_address, user_agent = _details(request)
+    adjustment_request = await finance_service.create_adjustment_request(
+        db,
+        payment_id,
+        request_type=payload.request_type,
+        reason=payload.reason,
+        actor=context.user,
+    )
+
+    await audit_service.record_structure_change(
+        db,
+        actor=context.user,
+        ip_address=ip_address,
+        user_agent=user_agent,
+        entity_type=audit_service.ENTITY_PAYMENT_ADJUSTMENT_REQUEST,
+        verb="created",
+        entity_id=adjustment_request.id,
+        after=academics_service.snapshot(adjustment_request),
+    )
+
+    await db.commit()
+    return PaymentAdjustmentRequestResponse.model_validate(adjustment_request)
+
+
+@adjustment_requests_router.get(
+    "",
+    response_model=list[PaymentAdjustmentRequestResponse],
+)
+async def list_adjustment_requests(
+    context: ReadFinance,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    payment_id: Annotated[UUID | None, Query()] = None,
+    status_filter: Annotated[
+        AdjustmentRequestStatus | None,
+        Query(alias="status"),
+    ] = None,
+    request_type: Annotated[AdjustmentRequestType | None, Query()] = None,
+) -> list[PaymentAdjustmentRequestResponse]:
+    requests = await finance_service.list_adjustment_requests(
+        db,
+        payment_id=payment_id,
+        status=status_filter,
+        request_type=request_type,
+    )
+    return [PaymentAdjustmentRequestResponse.model_validate(item) for item in requests]
+
+
+@adjustment_requests_router.get(
+    "/{request_id}",
+    response_model=PaymentAdjustmentRequestResponse,
+)
+async def read_adjustment_request(
+    request_id: UUID,
+    context: ReadFinance,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> PaymentAdjustmentRequestResponse:
+    adjustment_request = await finance_service.get_adjustment_request(
+        db,
+        request_id,
+    )
+    return PaymentAdjustmentRequestResponse.model_validate(adjustment_request)
+
+
+@adjustment_requests_router.post(
+    "/{request_id}/review",
+    response_model=PaymentAdjustmentRequestResponse,
+)
+async def review_adjustment_request(
+    request_id: UUID,
+    payload: PaymentAdjustmentRequestReview,
+    request: Request,
+    context: ApproveReversals,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> PaymentAdjustmentRequestResponse:
+    ip_address, user_agent = _details(request)
+    before = await finance_service.get_adjustment_request(db, request_id)
+    before_data = academics_service.snapshot(before)
+
+    adjustment_request = await finance_service.review_adjustment_request(
+        db,
+        request_id,
+        reviewer=context.user,
+        approve=payload.approve,
+        review_comment=payload.review_comment,
+    )
+
+    await audit_service.record_structure_change(
+        db,
+        actor=context.user,
+        ip_address=ip_address,
+        user_agent=user_agent,
+        entity_type=audit_service.ENTITY_PAYMENT_ADJUSTMENT_REQUEST,
+        verb="approved" if payload.approve else "rejected",
+        entity_id=adjustment_request.id,
+        before=before_data,
+        after=academics_service.snapshot(adjustment_request),
+    )
+
+    await db.commit()
+    return PaymentAdjustmentRequestResponse.model_validate(adjustment_request)
+
+
+@adjustment_requests_router.post(
+    "/{request_id}/reversal",
+    response_model=PaymentReversalResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def create_reversal(
+    request_id: UUID,
+    payload: PaymentReversalCreate,
+    request: Request,
+    context: ApproveReversals,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> PaymentReversalResponse:
+    ip_address, user_agent = _details(request)
+    reversal = await finance_service.create_reversal(
+        db,
+        request_id,
+        amount=payload.amount,
+        actor=context.user,
+    )
+
+    await audit_service.record_structure_change(
+        db,
+        actor=context.user,
+        ip_address=ip_address,
+        user_agent=user_agent,
+        entity_type=audit_service.ENTITY_PAYMENT_REVERSAL,
+        verb="created",
+        entity_id=reversal.id,
+        after=academics_service.snapshot(reversal),
+    )
+
+    await db.commit()
+    return PaymentReversalResponse.model_validate(reversal)

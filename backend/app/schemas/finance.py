@@ -270,3 +270,99 @@ class PaymentResponse(BaseModel):
 class PaymentAllocationCreate(BaseModel):
     invoice_id: uuid.UUID
     amount: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
+
+
+# --- Refunds and reversals ----------------------------------------------
+
+RefundStatus = Literal["PENDING", "APPROVED", "COMPLETED", "FAILED", "REJECTED"]
+AdjustmentRequestType = Literal["REVERSAL", "CORRECTION"]
+AdjustmentRequestStatus = Literal["PENDING", "APPROVED", "REJECTED"]
+
+
+class RefundCreate(BaseModel):
+    amount: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
+    reason: str = Field(min_length=1, max_length=1000)
+
+
+class RefundReview(BaseModel):
+    approve: bool
+
+
+class RefundAllocationResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    refund_id: uuid.UUID
+    payment_allocation_id: uuid.UUID
+    amount: Decimal
+    created_at: datetime
+
+
+class RefundResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    payment_id: uuid.UUID
+    amount: Decimal
+    reason: str
+    refund_reference: str
+    status: str
+    requested_by: uuid.UUID
+    approved_by: uuid.UUID | None
+    processed_by: uuid.UUID | None
+    processed_at: datetime | None
+    created_at: datetime
+    allocations: list[RefundAllocationResponse]
+
+
+class PaymentAdjustmentRequestCreate(BaseModel):
+    request_type: AdjustmentRequestType
+    reason: str = Field(min_length=1, max_length=1000)
+
+
+class PaymentAdjustmentRequestReview(BaseModel):
+    approve: bool
+    review_comment: str | None = Field(default=None, max_length=1000)
+
+
+class PaymentAdjustmentRequestResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    payment_id: uuid.UUID
+    request_type: str
+    reason: str
+    requested_by: uuid.UUID
+    status: str
+    reviewed_by: uuid.UUID | None
+    review_comment: str | None
+    reviewed_at: datetime | None
+    created_at: datetime
+
+
+class PaymentReversalCreate(BaseModel):
+    amount: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
+
+
+class PaymentReversalAllocationResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    payment_reversal_id: uuid.UUID
+    payment_allocation_id: uuid.UUID
+    amount: Decimal
+    created_at: datetime
+
+
+class PaymentReversalResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    payment_id: uuid.UUID
+    payment_adjustment_request_id: uuid.UUID
+    amount: Decimal
+    reason: str
+    processed_by: uuid.UUID
+    processed_at: datetime
+    created_at: datetime
+    allocations: list[PaymentReversalAllocationResponse]
