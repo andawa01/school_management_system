@@ -76,6 +76,11 @@ ENTITY_PAYMENT_METHOD = "payment_method"
 ENTITY_PAYMENT = "payment"
 ENTITY_PAYMENT_ALLOCATION = "payment_allocation"
 ENTITY_PAYMENT_TRANSACTION = "payment_transaction"
+ENTITY_REFUND = "refund"
+ENTITY_REFUND_ALLOCATION = "refund_allocation"
+ENTITY_PAYMENT_ADJUSTMENT_REQUEST = "payment_adjustment_request"
+ENTITY_PAYMENT_REVERSAL = "payment_reversal"
+ENTITY_PAYMENT_REVERSAL_ALLOCATION = "payment_reversal_allocation"
 
 
 def structure_action(entity_type: str, verb: str) -> str:

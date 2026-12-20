@@ -17,6 +17,7 @@ from sqlalchemy.orm import selectinload
 from app.core.exceptions import (
     BadRequestError,
     ConflictError,
+    ForbiddenError,
     NotFoundError,
 )
 from app.models.academics import (
@@ -35,9 +36,14 @@ from app.models.finance import (
     InvoiceAdjustment,
     InvoiceItem,
     Payment,
+    PaymentAdjustmentRequest,
     PaymentAllocation,
     PaymentMethod,
+    PaymentReversal,
+    PaymentReversalAllocation,
     PaymentTransaction,
+    Refund,
+    RefundAllocation,
 )
 from app.models.identity import User
 from app.models.people import Student
@@ -904,15 +910,55 @@ async def invoice_balance(db: AsyncSession, invoice: Invoice) -> Decimal:
 async def _invoice_net_paid(db: AsyncSession, invoice_id: uuid.UUID) -> Decimal:
     """Valid money credited to an invoice.
 
-    Refunds and reversals will reduce this value in the next finance PR.
+    Refund and reversal allocations reduce the payment allocations credited
+    to the invoice.
     """
 
-    total = await db.scalar(
+    allocated = await db.scalar(
         select(func.coalesce(func.sum(PaymentAllocation.amount_allocated), 0)).where(
             PaymentAllocation.invoice_id == invoice_id,
         )
     )
-    return _money(Decimal(str(total or 0)))
+    refunded = await db.scalar(
+        select(func.coalesce(func.sum(RefundAllocation.amount), 0))
+        .join(
+            PaymentAllocation,
+            RefundAllocation.payment_allocation_id == PaymentAllocation.id,
+        )
+        .where(PaymentAllocation.invoice_id == invoice_id)
+    )
+    reversed_total = await db.scalar(
+        select(func.coalesce(func.sum(PaymentReversalAllocation.amount), 0))
+        .join(
+            PaymentAllocation,
+            PaymentReversalAllocation.payment_allocation_id == PaymentAllocation.id,
+        )
+        .where(PaymentAllocation.invoice_id == invoice_id)
+    )
+    net = Decimal(str(allocated or 0)) - Decimal(str(refunded or 0))
+    net -= Decimal(str(reversed_total or 0))
+    result = _money(net)
+    return result if result > ZERO else ZERO
+
+
+async def _sync_invoice_status(db: AsyncSession, invoice: Invoice) -> None:
+    """Set the invoice payment status from its valid credited payments."""
+
+    if invoice.status == "VOID":
+        return
+
+    paid = await _invoice_net_paid(db, invoice.id)
+    total = _money(invoice.total_amount)
+
+    if paid > ZERO:
+        invoice.status = "PAID" if paid >= total else "PARTIALLY_PAID"
+    elif invoice.status in ("PAID", "PARTIALLY_PAID"):
+        if invoice.issued_at is None:
+            invoice.status = "DRAFT"
+        elif invoice.due_date < date.today():
+            invoice.status = "OVERDUE"
+        else:
+            invoice.status = "ISSUED"
 
 
 async def issue_invoice(
@@ -997,11 +1043,8 @@ async def add_invoice_adjustment(
     )
     db.add(adjustment)
     invoice.total_amount = new_total
-
-    if paid > ZERO:
-        invoice.status = "PAID" if paid >= new_total else "PARTIALLY_PAID"
-
     await db.flush()
+    await _sync_invoice_status(db, invoice)
     await db.refresh(adjustment)
     return adjustment
 
@@ -1274,28 +1317,86 @@ async def create_payment(
     return await _reload_payment(db, payment.id)
 
 
-async def _payment_allocated_total(
+async def _payment_net_allocated_total(
     db: AsyncSession,
     payment_id: uuid.UUID,
 ) -> Decimal:
-    """Money already allocated from a payment."""
+    """Payment allocations still credited to invoices."""
 
-    total = await db.scalar(
+    allocated = await db.scalar(
         select(func.coalesce(func.sum(PaymentAllocation.amount_allocated), 0)).where(
             PaymentAllocation.payment_id == payment_id,
         )
     )
+    refunded = await db.scalar(
+        select(func.coalesce(func.sum(RefundAllocation.amount), 0))
+        .join(
+            PaymentAllocation,
+            RefundAllocation.payment_allocation_id == PaymentAllocation.id,
+        )
+        .where(PaymentAllocation.payment_id == payment_id)
+    )
+    reversed_total = await db.scalar(
+        select(func.coalesce(func.sum(PaymentReversalAllocation.amount), 0))
+        .join(
+            PaymentAllocation,
+            PaymentReversalAllocation.payment_allocation_id == PaymentAllocation.id,
+        )
+        .where(PaymentAllocation.payment_id == payment_id)
+    )
+    net = Decimal(str(allocated or 0)) - Decimal(str(refunded or 0))
+    net -= Decimal(str(reversed_total or 0))
+    result = _money(net)
+    return result if result > ZERO else ZERO
+
+
+async def _payment_reversed_total(
+    db: AsyncSession,
+    payment_id: uuid.UUID,
+) -> Decimal:
+    total = await db.scalar(
+        select(func.coalesce(func.sum(PaymentReversal.amount), 0)).where(
+            PaymentReversal.payment_id == payment_id,
+        )
+    )
     return _money(Decimal(str(total or 0)))
+
+
+async def _payment_refund_committed_total(
+    db: AsyncSession,
+    payment_id: uuid.UUID,
+) -> Decimal:
+    """Refunds that hold money: pending, approved or completed."""
+
+    total = await db.scalar(
+        select(func.coalesce(func.sum(Refund.amount), 0)).where(
+            Refund.payment_id == payment_id,
+            Refund.status.in_(("PENDING", "APPROVED", "COMPLETED")),
+        )
+    )
+    return _money(Decimal(str(total or 0)))
+
+
+async def _payment_remaining_returnable(
+    db: AsyncSession,
+    payment: Payment,
+) -> Decimal:
+    refunded = await _payment_refund_committed_total(db, payment.id)
+    reversed_total = await _payment_reversed_total(db, payment.id)
+    remaining = _money(payment.amount - refunded - reversed_total)
+    return remaining if remaining > ZERO else ZERO
 
 
 async def payment_unallocated_amount(
     db: AsyncSession,
     payment: Payment,
 ) -> Decimal:
-    """The part of a payment that is not allocated to an invoice."""
+    """The part of a payment that is held and not allocated to an invoice."""
 
-    allocated = await _payment_allocated_total(db, payment.id)
-    available = _money(payment.amount - allocated)
+    allocated = await _payment_net_allocated_total(db, payment.id)
+    refunded = await _payment_refund_committed_total(db, payment.id)
+    reversed_total = await _payment_reversed_total(db, payment.id)
+    available = _money(payment.amount - allocated - refunded - reversed_total)
     return available if available > ZERO else ZERO
 
 
@@ -1309,7 +1410,7 @@ async def allocate_payment(
 ) -> PaymentAllocation:
     payment = await _lock_payment(db, payment_id)
 
-    if payment.status != "COMPLETED":
+    if payment.status not in ("COMPLETED", "PARTIALLY_REVERSED"):
         raise ConflictError("Only a completed payment can be allocated.")
 
     result = await db.execute(
@@ -1348,11 +1449,8 @@ async def allocate_payment(
         amount_allocated=clean_amount,
     )
     db.add(allocation)
-
-    new_paid = _money(paid + clean_amount)
-    invoice.status = "PAID" if new_paid >= invoice.total_amount else "PARTIALLY_PAID"
-
     await db.flush()
+    await _sync_invoice_status(db, invoice)
     await db.refresh(allocation)
     return allocation
 
@@ -1380,3 +1478,447 @@ def payment_payload(
         "created_at": payment.created_at,
         "updated_at": payment.updated_at,
     }
+
+
+# --- Refunds ------------------------------------------------------------
+
+
+async def _reload_refund(db: AsyncSession, refund_id: uuid.UUID) -> Refund:
+    result = await db.execute(
+        select(Refund)
+        .options(selectinload(Refund.allocations))
+        .where(Refund.id == refund_id)
+        .execution_options(populate_existing=True)
+    )
+    refund = result.scalar_one_or_none()
+
+    if refund is None:
+        raise NotFoundError("The refund does not exist.")
+
+    return refund
+
+
+async def get_refund(db: AsyncSession, refund_id: uuid.UUID) -> Refund:
+    return await _reload_refund(db, refund_id)
+
+
+async def _lock_refund(db: AsyncSession, refund_id: uuid.UUID) -> Refund:
+    result = await db.execute(
+        select(Refund)
+        .options(selectinload(Refund.allocations))
+        .where(Refund.id == refund_id)
+        .with_for_update()
+    )
+    refund = result.scalar_one_or_none()
+
+    if refund is None:
+        raise NotFoundError("The refund does not exist.")
+
+    return refund
+
+
+async def list_refunds(
+    db: AsyncSession,
+    *,
+    payment_id: uuid.UUID | None = None,
+    status: str | None = None,
+) -> list[Refund]:
+    statement = select(Refund).options(selectinload(Refund.allocations))
+
+    if payment_id is not None:
+        statement = statement.where(Refund.payment_id == payment_id)
+
+    if status is not None:
+        statement = statement.where(Refund.status == status)
+
+    statement = statement.order_by(Refund.created_at.desc())
+    rows = await db.execute(statement)
+    return list(rows.scalars())
+
+
+async def create_refund(
+    db: AsyncSession,
+    payment_id: uuid.UUID,
+    *,
+    amount: Decimal,
+    reason: str,
+    actor: User,
+) -> Refund:
+    payment = await _lock_payment(db, payment_id)
+
+    if payment.status not in ("COMPLETED", "PARTIALLY_REVERSED"):
+        raise ConflictError("The payment cannot be refunded in its current status.")
+
+    clean_amount = _validate_money(amount)
+    remaining = await _payment_remaining_returnable(db, payment)
+    if clean_amount > remaining:
+        raise BadRequestError("The refund exceeds the remaining refundable amount.")
+
+    clean_reason = _clean_text(reason)
+    if clean_reason is None:
+        raise BadRequestError("The refund reason is required.")
+
+    refund = Refund(
+        payment_id=payment_id,
+        amount=clean_amount,
+        reason=clean_reason,
+        refund_reference=await _next_number(
+            db,
+            kind="refund",
+            year=date.today().year,
+            prefix="RFD",
+        ),
+        status="PENDING",
+        requested_by=actor.id,
+    )
+    db.add(refund)
+    await db.flush()
+    return await _reload_refund(db, refund.id)
+
+
+async def review_refund(
+    db: AsyncSession,
+    refund_id: uuid.UUID,
+    *,
+    reviewer: User,
+    approve: bool,
+) -> Refund:
+    refund = await _lock_refund(db, refund_id)
+
+    if refund.status != "PENDING":
+        raise ConflictError("The refund request is already reviewed.")
+
+    if refund.requested_by == reviewer.id:
+        raise ForbiddenError("A different reviewer must decide the refund request.")
+
+    if approve:
+        refund.status = "APPROVED"
+        refund.approved_by = reviewer.id
+    else:
+        refund.status = "REJECTED"
+
+    await db.flush()
+    return await _reload_refund(db, refund.id)
+
+
+async def _payment_allocations_ordered(
+    db: AsyncSession,
+    payment_id: uuid.UUID,
+) -> list[PaymentAllocation]:
+    statement = (
+        select(PaymentAllocation)
+        .where(PaymentAllocation.payment_id == payment_id)
+        .order_by(PaymentAllocation.created_at, PaymentAllocation.id)
+    )
+    rows = await db.execute(statement)
+    return list(rows.scalars())
+
+
+async def _allocation_remaining_credit(
+    db: AsyncSession,
+    allocation: PaymentAllocation,
+) -> Decimal:
+    """Allocation amount not yet refunded or reversed."""
+
+    refunded = await db.scalar(
+        select(func.coalesce(func.sum(RefundAllocation.amount), 0)).where(
+            RefundAllocation.payment_allocation_id == allocation.id,
+        )
+    )
+    reversed_total = await db.scalar(
+        select(func.coalesce(func.sum(PaymentReversalAllocation.amount), 0)).where(
+            PaymentReversalAllocation.payment_allocation_id == allocation.id,
+        )
+    )
+    credit = _money(
+        allocation.amount_allocated
+        - Decimal(str(refunded or 0))
+        - Decimal(str(reversed_total or 0))
+    )
+    return credit if credit > ZERO else ZERO
+
+
+async def _sync_invoices_for_payment(
+    db: AsyncSession,
+    payment_id: uuid.UUID,
+) -> None:
+    invoice_ids = list(
+        (
+            await db.execute(
+                select(PaymentAllocation.invoice_id)
+                .where(PaymentAllocation.payment_id == payment_id)
+                .distinct()
+            )
+        ).scalars()
+    )
+    if not invoice_ids:
+        return
+
+    rows = await db.execute(select(Invoice).where(Invoice.id.in_(invoice_ids)))
+    for invoice in rows.scalars():
+        await _sync_invoice_status(db, invoice)
+    await db.flush()
+
+
+async def process_refund(
+    db: AsyncSession,
+    refund_id: uuid.UUID,
+    *,
+    actor: User,
+) -> Refund:
+    refund = await _lock_refund(db, refund_id)
+
+    if refund.status != "APPROVED":
+        raise ConflictError("Only approved refunds can be processed.")
+
+    payment = await _lock_payment(db, refund.payment_id)
+    committed = await _payment_refund_committed_total(db, payment.id)
+    reversed_total = await _payment_reversed_total(db, payment.id)
+
+    if _money(committed + reversed_total) > _money(payment.amount):
+        raise ConflictError("The refund exceeds the remaining refundable amount.")
+
+    remaining_to_apply = _money(refund.amount)
+    allocations = await _payment_allocations_ordered(db, payment.id)
+    for allocation in allocations:
+        if remaining_to_apply <= ZERO:
+            break
+        credit = await _allocation_remaining_credit(db, allocation)
+        if credit <= ZERO:
+            continue
+        take = min(credit, remaining_to_apply)
+        db.add(
+            RefundAllocation(
+                refund_id=refund.id,
+                payment_allocation_id=allocation.id,
+                amount=take,
+            )
+        )
+        remaining_to_apply = _money(remaining_to_apply - take)
+
+    refund.status = "COMPLETED"
+    refund.processed_by = actor.id
+    refund.processed_at = datetime.now(UTC)
+    await db.flush()
+    await _sync_invoices_for_payment(db, payment.id)
+    return await _reload_refund(db, refund.id)
+
+
+# --- Payment adjustment requests and reversals --------------------------
+
+
+async def get_adjustment_request(
+    db: AsyncSession,
+    request_id: uuid.UUID,
+) -> PaymentAdjustmentRequest:
+    request = await db.get(PaymentAdjustmentRequest, request_id)
+
+    if request is None:
+        raise NotFoundError("The payment adjustment request does not exist.")
+
+    return request
+
+
+async def _lock_adjustment_request(
+    db: AsyncSession,
+    request_id: uuid.UUID,
+) -> PaymentAdjustmentRequest:
+    result = await db.execute(
+        select(PaymentAdjustmentRequest)
+        .where(PaymentAdjustmentRequest.id == request_id)
+        .with_for_update()
+    )
+    request = result.scalar_one_or_none()
+
+    if request is None:
+        raise NotFoundError("The payment adjustment request does not exist.")
+
+    return request
+
+
+async def list_adjustment_requests(
+    db: AsyncSession,
+    *,
+    payment_id: uuid.UUID | None = None,
+    status: str | None = None,
+    request_type: str | None = None,
+) -> list[PaymentAdjustmentRequest]:
+    statement = select(PaymentAdjustmentRequest)
+
+    if payment_id is not None:
+        statement = statement.where(
+            PaymentAdjustmentRequest.payment_id == payment_id,
+        )
+
+    if status is not None:
+        statement = statement.where(PaymentAdjustmentRequest.status == status)
+
+    if request_type is not None:
+        statement = statement.where(
+            PaymentAdjustmentRequest.request_type == request_type,
+        )
+
+    statement = statement.order_by(PaymentAdjustmentRequest.created_at.desc())
+    rows = await db.execute(statement)
+    return list(rows.scalars())
+
+
+async def create_adjustment_request(
+    db: AsyncSession,
+    payment_id: uuid.UUID,
+    *,
+    request_type: str,
+    reason: str,
+    actor: User,
+) -> PaymentAdjustmentRequest:
+    payment = await _lock_payment(db, payment_id)
+
+    if payment.status not in ("COMPLETED", "PARTIALLY_REVERSED"):
+        raise ConflictError("The payment cannot be adjusted in its current status.")
+
+    clean_reason = _clean_text(reason)
+    if clean_reason is None:
+        raise BadRequestError("The adjustment reason is required.")
+
+    if request_type == "REVERSAL":
+        existing = (
+            await db.execute(
+                select(PaymentAdjustmentRequest.id)
+                .where(
+                    PaymentAdjustmentRequest.payment_id == payment_id,
+                    PaymentAdjustmentRequest.request_type == "REVERSAL",
+                    PaymentAdjustmentRequest.status == "PENDING",
+                )
+                .limit(1)
+            )
+        ).scalar_one_or_none()
+        if existing is not None:
+            raise ConflictError(
+                "A reversal request is already pending for this payment.",
+            )
+
+    request = PaymentAdjustmentRequest(
+        payment_id=payment_id,
+        request_type=request_type,
+        reason=clean_reason,
+        requested_by=actor.id,
+        status="PENDING",
+    )
+    db.add(request)
+    await db.flush()
+    await db.refresh(request)
+    return request
+
+
+async def review_adjustment_request(
+    db: AsyncSession,
+    request_id: uuid.UUID,
+    *,
+    reviewer: User,
+    approve: bool,
+    review_comment: str | None,
+) -> PaymentAdjustmentRequest:
+    request = await _lock_adjustment_request(db, request_id)
+
+    if request.status != "PENDING":
+        raise ConflictError("The adjustment request is already reviewed.")
+
+    if request.requested_by == reviewer.id:
+        raise ForbiddenError("A different reviewer must decide the request.")
+
+    request.status = "APPROVED" if approve else "REJECTED"
+    request.reviewed_by = reviewer.id
+    request.reviewed_at = datetime.now(UTC)
+    request.review_comment = _clean_text(review_comment)
+    await db.flush()
+    await db.refresh(request)
+    return request
+
+
+async def _reload_reversal(
+    db: AsyncSession,
+    reversal_id: uuid.UUID,
+) -> PaymentReversal:
+    result = await db.execute(
+        select(PaymentReversal)
+        .options(selectinload(PaymentReversal.allocations))
+        .where(PaymentReversal.id == reversal_id)
+        .execution_options(populate_existing=True)
+    )
+    reversal = result.scalar_one_or_none()
+
+    if reversal is None:
+        raise NotFoundError("The payment reversal does not exist.")
+
+    return reversal
+
+
+async def create_reversal(
+    db: AsyncSession,
+    request_id: uuid.UUID,
+    *,
+    amount: Decimal,
+    actor: User,
+) -> PaymentReversal:
+    request = await _lock_adjustment_request(db, request_id)
+
+    if request.request_type != "REVERSAL":
+        raise BadRequestError("Only reversal requests can be processed.")
+
+    if request.status != "APPROVED":
+        raise ConflictError("Only approved reversal requests can be processed.")
+
+    existing = (
+        await db.execute(
+            select(PaymentReversal.id)
+            .where(PaymentReversal.payment_adjustment_request_id == request_id)
+            .limit(1)
+        )
+    ).scalar_one_or_none()
+    if existing is not None:
+        raise ConflictError("The adjustment request is already processed.")
+
+    payment = await _lock_payment(db, request.payment_id)
+    clean_amount = _validate_money(amount)
+    remaining = await _payment_remaining_returnable(db, payment)
+    if clean_amount > remaining:
+        raise BadRequestError("The reversal exceeds the remaining reversible amount.")
+
+    reversal = PaymentReversal(
+        payment_id=payment.id,
+        payment_adjustment_request_id=request_id,
+        amount=clean_amount,
+        reason=request.reason,
+        processed_by=actor.id,
+        processed_at=datetime.now(UTC),
+    )
+    db.add(reversal)
+    await db.flush()
+
+    remaining_to_apply = clean_amount
+    allocations = await _payment_allocations_ordered(db, payment.id)
+    for allocation in allocations:
+        if remaining_to_apply <= ZERO:
+            break
+        credit = await _allocation_remaining_credit(db, allocation)
+        if credit <= ZERO:
+            continue
+        take = min(credit, remaining_to_apply)
+        db.add(
+            PaymentReversalAllocation(
+                payment_reversal_id=reversal.id,
+                payment_allocation_id=allocation.id,
+                amount=take,
+            )
+        )
+        remaining_to_apply = _money(remaining_to_apply - take)
+
+    total_reversed = await _payment_reversed_total(db, payment.id)
+    if total_reversed >= _money(payment.amount):
+        payment.status = "REVERSED"
+    else:
+        payment.status = "PARTIALLY_REVERSED"
+
+    await db.flush()
+    await _sync_invoices_for_payment(db, payment.id)
+    return await _reload_reversal(db, reversal.id)
