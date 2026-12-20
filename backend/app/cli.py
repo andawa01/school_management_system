@@ -22,7 +22,7 @@ from sqlalchemy.ext.asyncio import (
 
 from app.core.config import settings
 from app.core.exceptions import AppError
-from app.db.seed import seed_identity
+from app.db.seed import seed_identity, seed_notification_templates
 from app.services import identity_service
 
 
@@ -45,6 +45,7 @@ def _read_password(args: argparse.Namespace) -> str:
 async def _run_command(db: AsyncSession, args: argparse.Namespace) -> str:
     if args.command == "seed":
         await seed_identity(db)
+        await seed_notification_templates(db)
         return "Seed data is in place."
 
     if args.command == "bootstrap-admin":

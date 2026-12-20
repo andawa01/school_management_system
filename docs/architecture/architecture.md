@@ -939,6 +939,7 @@ M-Pesa integration is deferred from initial manual payment operation, but the sc
 - `id`
 - `recipient_user_id` FK
 - `template_id` nullable FK
+- `outbox_event_id` nullable FK
 - `title`
 - `message`
 - `channel`
@@ -949,7 +950,7 @@ M-Pesa integration is deferred from initial manual payment operation, but the sc
 - `read_at` nullable
 - `created_at`
 
-Delivery status and read status are separate. `read_at` applies to in-app notifications.
+Delivery status and read status are separate. `read_at` applies to in-app notifications. One outbox event can create at most one notification per recipient and channel.
 
 ### `notification_preferences`
 
@@ -973,6 +974,7 @@ Unique `(user_id, channel)`.
 - `attempts`
 - `available_at`
 - `processed_at` nullable
+- `last_error` nullable
 - `created_at`
 
 ### `notification_delivery_attempts`
@@ -989,7 +991,7 @@ Attempt numbers must be unique within a notification.
 
 Version 1 sends in-system notifications to staff. SMS and email are deferred.
 
-The outbox event is committed in the same database transaction as the business operation that generates it. Workers process events with retry and idempotency protection.
+The outbox event is committed in the same database transaction as the business operation that generates it. ARQ workers process events with retry and idempotency protection. A failed try increments `attempts`, sets `last_error` and schedules `available_at` with exponential backoff. After the maximum attempts the event becomes `FAILED`.
 
 ### `announcements`
 
@@ -1014,7 +1016,7 @@ The outbox event is committed in the same database transaction as the business o
 
 Unique `(announcement_id, audience_type)`.
 
-Initial audiences are staff groups only.
+Initial audiences are staff groups only: `ALL_STAFF`, `TEACHING_STAFF`, `ADMINISTRATIVE_STAFF` and `FINANCE_STAFF`.
 
 ## 5.12 Academic calendar
 
@@ -1035,7 +1037,7 @@ Initial audiences are staff groups only.
 - `created_at`
 - `updated_at`
 
-Events are one-time events in Version 1. End time must not precede start time. Recurrence is deferred.
+Events are one-time events in Version 1. End time must not precede start time. Recurrence is deferred. Event types are `TERM_START`, `TERM_END`, `EXAM`, `MEETING`, `HOLIDAY`, `ACTIVITY` and `OTHER`. The audience uses the same staff groups as announcements.
 
 ## 5.13 Documents and stored files
 

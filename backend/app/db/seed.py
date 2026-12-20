@@ -6,6 +6,7 @@ The seed is idempotent. Run it as often as needed.
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.communications import NotificationTemplate
 from app.models.identity import (
     Permission,
     Role,
@@ -57,6 +58,25 @@ PERMISSION_SEEDS: dict[str, str] = {
     "users.manage": "Manage user accounts",
     "settings.manage": "Manage school and system settings",
     "audit.read": "View audit logs",
+    "notifications.read": "View own notifications",
+    "notifications.manage": "View notification delivery status",
+    "announcements.read": "View announcements",
+    "announcements.manage": "Manage announcements",
+    "academic_events.read": "View academic calendar events",
+    "academic_events.manage": "Manage academic calendar events",
+}
+
+NOTIFICATION_TEMPLATE_SEEDS: dict[str, dict[str, str]] = {
+    "payment_recorded": {
+        "channel": "IN_APP",
+        "subject": "Payment recorded",
+        "body": "A payment was recorded for a student.",
+    },
+    "assessment_published": {
+        "channel": "IN_APP",
+        "subject": "Assessment results published",
+        "body": "Assessment results were published.",
+    },
 }
 
 _ROLE_PERMISSION_CODES: dict[str, set[str]] = {
@@ -74,6 +94,11 @@ _ROLE_PERMISSION_CODES: dict[str, set[str]] = {
         "results.correct.approve",
         "reports.academic.read",
         "reports.export",
+        "notifications.read",
+        "announcements.read",
+        "announcements.manage",
+        "academic_events.read",
+        "academic_events.manage",
     },
     "TEACHER": {
         "students.read",
@@ -87,6 +112,9 @@ _ROLE_PERMISSION_CODES: dict[str, set[str]] = {
         "results.enter",
         "results.submit",
         "results.correct.request",
+        "notifications.read",
+        "announcements.read",
+        "academic_events.read",
     },
     "ACCOUNTANT": {
         "students.read",
@@ -100,6 +128,9 @@ _ROLE_PERMISSION_CODES: dict[str, set[str]] = {
         "finance.reversal.approve",
         "reports.financial.read",
         "reports.export",
+        "notifications.read",
+        "announcements.read",
+        "academic_events.read",
     },
     "RECEPTIONIST": {
         "students.read",
@@ -108,6 +139,9 @@ _ROLE_PERMISSION_CODES: dict[str, set[str]] = {
         "students.archive",
         "enrollments.read",
         "enrollments.manage",
+        "notifications.read",
+        "announcements.read",
+        "academic_events.read",
     },
 }
 
@@ -156,5 +190,29 @@ async def seed_identity(db: AsyncSession) -> None:
                     )
                 )
                 existing_links.add((role.id, permission.id))
+
+    await db.flush()
+
+
+async def seed_notification_templates(db: AsyncSession) -> None:
+    """Insert missing default notification templates.
+
+    The caller commits the transaction.
+    """
+
+    existing = set((await db.execute(select(NotificationTemplate.name))).scalars())
+
+    for name, template in NOTIFICATION_TEMPLATE_SEEDS.items():
+        if name in existing:
+            continue
+        db.add(
+            NotificationTemplate(
+                name=name,
+                channel=template["channel"],
+                subject=template["subject"],
+                body=template["body"],
+                is_active=True,
+            )
+        )
 
     await db.flush()

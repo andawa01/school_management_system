@@ -7,6 +7,7 @@ from app.api.v1 import (
     attendance,
     audit_logs,
     auth,
+    communications,
     documents,
     enrollment,
     finance,
@@ -60,3 +61,6 @@ api_router.include_router(finance.payments_router)
 api_router.include_router(finance.refunds_router)
 api_router.include_router(finance.adjustment_requests_router)
 api_router.include_router(finance_reports.router)
+api_router.include_router(communications.notifications_router)
+api_router.include_router(communications.announcements_router)
+api_router.include_router(communications.academic_events_router)

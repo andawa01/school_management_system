@@ -47,6 +47,7 @@ from app.models.finance import (
 )
 from app.models.identity import User
 from app.models.people import Student
+from app.services import notifications_service
 
 MONEY = Decimal("0.01")
 ONE = Decimal("1.00")
@@ -1314,6 +1315,24 @@ async def create_payment(
         )
     )
     await db.flush()
+
+    await notifications_service.enqueue_event(
+        db,
+        event_type="payment.recorded",
+        event_id=payment.id,
+        idempotency_key=f"payment.recorded:{payment.id}",
+        payload={
+            "template_name": "payment_recorded",
+            "title": "Payment recorded",
+            "message": (
+                f"Payment {payment.payment_reference} for "
+                f"{payment.amount} was recorded."
+            ),
+            "recipient_roles": ["ACCOUNTANT", "SCHOOL_ADMIN"],
+            "related_entity_type": "payment",
+            "related_entity_id": str(payment.id),
+        },
+    )
     return await _reload_payment(db, payment.id)
 
 

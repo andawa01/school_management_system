@@ -21,6 +21,16 @@ from app.models.attendance import (
     AttendanceSession,
 )
 from app.models.base import Base
+from app.models.communications import (
+    AcademicEvent,
+    Announcement,
+    AnnouncementAudience,
+    Notification,
+    NotificationDeliveryAttempt,
+    NotificationOutbox,
+    NotificationPreference,
+    NotificationTemplate,
+)
 
 # Import document models.
 from app.models.documents import StaffDocument, StoredFile, StudentDocument
@@ -108,6 +118,14 @@ __all__ = [
     "AuditLog",
     "SchoolSettings",
     "SystemSetting",
+    "AcademicEvent",
+    "Announcement",
+    "AnnouncementAudience",
+    "Notification",
+    "NotificationDeliveryAttempt",
+    "NotificationOutbox",
+    "NotificationPreference",
+    "NotificationTemplate",
     "AcademicYear",
     "AcademicTerm",
     "GradeLevel",

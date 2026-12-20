@@ -3,7 +3,7 @@
 > **Status:** Build Plan v2.0 — Approved Design  
 > **Companion:** `docs/architecture/architecture.md`  
 > **Purpose:** Single source of truth for what we build, in what order, and how we ship it.  
-> **Progress:** P0 to P8 complete. P9 in progress (PR 4 of 4).  
+> **Progress:** P0 to P9 complete. P10 in progress (PR 1 of 1).  
 > **Last updated:** 20 December 2026
 
 **How to read the checkboxes:** `[x]` means done and merged into `develop`. `[ ]` means not done. A tick with a note means done with the stated limit.
@@ -677,22 +677,22 @@ Financial balances reconcile correctly. Refunds and reversals preserve complete 
 
 ### Tasks
 
-- [ ] Create `notification_templates`.
-- [ ] Create `notifications`.
-- [ ] Create `notification_preferences`.
-- [ ] Create `notification_outbox`.
-- [ ] Create `notification_delivery_attempts`.
-- [ ] Implement in-app staff notifications.
-- [ ] Implement notification read status.
-- [ ] Implement outbox event creation.
-- [ ] Implement worker processing.
-- [ ] Implement idempotency protection.
-- [ ] Implement retry and failure handling.
-- [ ] Create `announcements`.
-- [ ] Create `announcement_audiences`.
-- [ ] Implement staff announcement management.
-- [ ] Create `academic_events`.
-- [ ] Implement one-time academic calendar events.
+- [x] Create `notification_templates`.
+- [x] Create `notifications`.
+- [x] Create `notification_preferences`.
+- [x] Create `notification_outbox`.
+- [x] Create `notification_delivery_attempts`.
+- [x] Implement in-app staff notifications.
+- [x] Implement notification read status.
+- [x] Implement outbox event creation.
+- [x] Implement worker processing.
+- [x] Implement idempotency protection.
+- [x] Implement retry and failure handling.
+- [x] Create `announcements`.
+- [x] Create `announcement_audiences`.
+- [x] Implement staff announcement management.
+- [x] Create `academic_events`.
+- [x] Implement one-time academic calendar events.
 
 SMS and email are deferred.
 
@@ -1019,8 +1019,8 @@ Update this table as implementation progresses.
 | P6 | Timetable | feature/timetable | #16 | ☑ |
 | P7 | Attendance | feature/attendance | #17 | ☑ |
 | P8 | Assessments and results | feature/assessments | #18 | ☑ |
-| P9 | Finance | feature/finance-reports | — | ◐ |
-| P10 | Communications | | | ☐ |
+| P9 | Finance | feature/finance-reports | #22 | ☑ |
+| P10 | Communications | feature/communications | — | ◐ |
 | P11 | Reports and exports | | | ☐ |
 | P12 | Hardening and deployment | | | ☐ |
 | F0 | Frontend foundation | | | ☐ |
