@@ -1,14 +1,17 @@
-from datetime import date, timedelta
+import asyncio
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
+from types import SimpleNamespace
 from typing import Any
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from httpx import AsyncClient
-from sqlalchemy import select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import mfa as mfa_core
 from app.core.config import settings as app_settings
+from app.core.exceptions import BadRequestError, ConflictError
 from app.db.seed import seed_identity
 from app.models.academics import (
     AcademicTerm,
@@ -17,10 +20,16 @@ from app.models.academics import (
     GradeLevel,
 )
 from app.models.enrollment import ClassPlacement, Enrollment
-from app.models.finance import Payment, PaymentTransaction
+from app.models.finance import (
+    Invoice,
+    Payment,
+    PaymentAllocation,
+    PaymentMethod,
+    PaymentTransaction,
+)
 from app.models.identity import Person, User
 from app.models.people import Student
-from app.services import identity_service, mfa_service
+from app.services import finance_service, identity_service, mfa_service
 
 PASSWORD = "correct-horse-battery"
 ADMIN_EMAIL = "admin@example.com"
@@ -1903,3 +1912,520 @@ async def test_refund_and_reversal_permissions(
         {"amount": "1000.00"},
     )
     assert reversal.status_code == 201, reversal.text
+
+
+# --- Financial reports and tests ----------------------------------------
+
+
+async def test_financial_reports_and_reconciliation(
+    client: AsyncClient,
+    db_session: AsyncSession,
+) -> None:
+    await login_admin(client, db_session)
+    base = await setup_finance_base(db_session)
+    student_id = str(base["student"].id)
+
+    category = await create_category(client)
+    structure = await create_structure(client, base)
+    await add_item(client, structure["id"], category["id"], amount="5000.00")
+    invoice = await issue_invoice_for(client, base, structure["id"])
+
+    cash = await create_method(client)
+    bank = await create_method(client, name="Bank", code="BANK")
+
+    payment_one = await record_payment(
+        client,
+        base,
+        cash["id"],
+        amount="3000.00",
+        reference=f"PAY-R1-{uuid4().hex[:6]}",
+    )
+    assert payment_one.status_code == 201, payment_one.text
+    payment_one_id = payment_one.json()["id"]
+    payment_one_ref = payment_one.json()["payment_reference"]
+    allocation_one = await post_json(
+        client,
+        f"/api/v1/payments/{payment_one_id}/allocations",
+        {"invoice_id": invoice["id"], "amount": "3000.00"},
+    )
+    assert allocation_one.status_code == 201, allocation_one.text
+
+    payment_two = await record_payment(
+        client,
+        base,
+        bank["id"],
+        amount="2500.00",
+        reference=f"PAY-R2-{uuid4().hex[:6]}",
+    )
+    assert payment_two.status_code == 201, payment_two.text
+    payment_two_id = payment_two.json()["id"]
+    payment_two_ref = payment_two.json()["payment_reference"]
+    allocation_two = await post_json(
+        client,
+        f"/api/v1/payments/{payment_two_id}/allocations",
+        {"invoice_id": invoice["id"], "amount": "2000.00"},
+    )
+    assert allocation_two.status_code == 201, allocation_two.text
+
+    refund = await request_refund(client, payment_two_id, amount="500.00")
+    assert refund.status_code == 201, refund.text
+    refund_id = refund.json()["id"]
+
+    await login_role(
+        client,
+        db_session,
+        email="accountant@example.com",
+        role="ACCOUNTANT",
+    )
+    assert (
+        await post_json(
+            client,
+            f"/api/v1/refunds/{refund_id}/review",
+            {"approve": True},
+        )
+    ).status_code == 200
+    processed_refund = await post_json(
+        client,
+        f"/api/v1/refunds/{refund_id}/process",
+    )
+    assert processed_refund.status_code == 200, processed_refund.text
+
+    reversal_request = await post_json(
+        client,
+        f"/api/v1/payments/{payment_one_id}/adjustment-requests",
+        {"request_type": "REVERSAL", "reason": "Bank return"},
+    )
+    assert reversal_request.status_code == 201, reversal_request.text
+    request_id = reversal_request.json()["id"]
+
+    await login_existing_admin(client)
+    reviewed = await post_json(
+        client,
+        f"/api/v1/payment-adjustment-requests/{request_id}/review",
+        {"approve": True},
+    )
+    assert reviewed.status_code == 200, reviewed.text
+    reversal = await post_json(
+        client,
+        f"/api/v1/payment-adjustment-requests/{request_id}/reversal",
+        {"amount": "500.00"},
+    )
+    assert reversal.status_code == 201, reversal.text
+
+    balances = await client.get(
+        "/api/v1/reports/financial/student-balances",
+        params={"academic_year_id": str(base["year"].id)},
+    )
+    assert balances.status_code == 200, balances.text
+    balance_body = balances.json()
+    assert balance_body["academic_year_id"] == str(base["year"].id)
+    assert len(balance_body["items"]) == 1
+    student_balance = balance_body["items"][0]
+    assert student_balance["student_id"] == student_id
+    assert student_balance["full_name"] == "Amina Otieno"
+    assert student_balance["invoice_count"] == 1
+    assert money(student_balance["total_invoiced"]) == Decimal("5000.00")
+    assert money(student_balance["total_paid"]) == Decimal("4000.00")
+    assert money(student_balance["total_balance"]) == Decimal("1000.00")
+    assert money(balance_body["total_invoiced"]) == Decimal("5000.00")
+    assert money(balance_body["total_paid"]) == Decimal("4000.00")
+    assert money(balance_body["total_balance"]) == Decimal("1000.00")
+
+    statements = await client.get(
+        "/api/v1/reports/financial/invoice-statements",
+        params={"student_id": student_id},
+    )
+    assert statements.status_code == 200, statements.text
+    statement_items = statements.json()["items"]
+    assert len(statement_items) == 1
+    statement = statement_items[0]
+    assert statement["student_id"] == student_id
+    assert len(statement["invoices"]) == 1
+    invoice_line = statement["invoices"][0]
+    assert invoice_line["invoice_id"] == invoice["id"]
+    assert invoice_line["status"] == "PARTIALLY_PAID"
+    assert money(invoice_line["total_amount"]) == Decimal("5000.00")
+    assert money(invoice_line["net_paid"]) == Decimal("4000.00")
+    assert money(invoice_line["balance"]) == Decimal("1000.00")
+    allocation_map = {
+        row["payment_reference"]: row for row in invoice_line["allocations"]
+    }
+    assert len(allocation_map) == 2
+    first_line = allocation_map[payment_one_ref]
+    assert money(first_line["amount_allocated"]) == Decimal("3000.00")
+    assert money(first_line["refunded_amount"]) == Decimal("0.00")
+    assert money(first_line["reversed_amount"]) == Decimal("500.00")
+    assert money(first_line["net_amount"]) == Decimal("2500.00")
+    second_line = allocation_map[payment_two_ref]
+    assert money(second_line["amount_allocated"]) == Decimal("2000.00")
+    assert money(second_line["refunded_amount"]) == Decimal("500.00")
+    assert money(second_line["reversed_amount"]) == Decimal("0.00")
+    assert money(second_line["net_amount"]) == Decimal("1500.00")
+    assert money(statement["total_paid"]) == Decimal("4000.00")
+    assert money(statement["total_balance"]) == Decimal("1000.00")
+
+    outstanding = await client.get(
+        "/api/v1/reports/financial/outstanding-balances",
+        params={"student_id": student_id},
+    )
+    assert outstanding.status_code == 200, outstanding.text
+    outstanding_body = outstanding.json()
+    assert len(outstanding_body["items"]) == 1
+    outstanding_line = outstanding_body["items"][0]
+    assert outstanding_line["invoice_id"] == invoice["id"]
+    assert outstanding_line["student_id"] == student_id
+    assert outstanding_line["admission_number"] == base["student"].admission_number
+    assert outstanding_line["full_name"] == "Amina Otieno"
+    assert money(outstanding_line["net_paid"]) == Decimal("4000.00")
+    assert money(outstanding_line["balance"]) == Decimal("1000.00")
+    assert outstanding_line["days_overdue"] >= 0
+    assert money(outstanding_body["total_outstanding"]) == Decimal("1000.00")
+
+    collections = await client.get(
+        "/api/v1/reports/financial/collections",
+        params={"date_from": TODAY.isoformat(), "date_to": TODAY.isoformat()},
+    )
+    assert collections.status_code == 200, collections.text
+    collections_body = collections.json()
+    assert money(collections_body["total_payments"]) == Decimal("5500.00")
+    assert money(collections_body["total_refunds"]) == Decimal("500.00")
+    assert money(collections_body["total_reversals"]) == Decimal("500.00")
+    assert money(collections_body["net_collected"]) == Decimal("4500.00")
+    methods = {row["method_code"]: row for row in collections_body["by_method"]}
+    assert set(methods) == {"CASH", "BANK"}
+    assert money(methods["CASH"]["total_payments"]) == Decimal("3000.00")
+    assert money(methods["CASH"]["total_reversals"]) == Decimal("500.00")
+    assert money(methods["CASH"]["net_collected"]) == Decimal("2500.00")
+    assert money(methods["BANK"]["total_payments"]) == Decimal("2500.00")
+    assert money(methods["BANK"]["total_refunds"]) == Decimal("500.00")
+    assert money(methods["BANK"]["net_collected"]) == Decimal("2000.00")
+
+    empty = await client.get(
+        "/api/v1/reports/financial/collections",
+        params={
+            "date_from": (TODAY - timedelta(days=30)).isoformat(),
+            "date_to": (TODAY - timedelta(days=20)).isoformat(),
+        },
+    )
+    assert empty.status_code == 200, empty.text
+    assert money(empty.json()["net_collected"]) == Decimal("0.00")
+    assert empty.json()["by_method"] == []
+
+    bad_range = await client.get(
+        "/api/v1/reports/financial/collections",
+        params={
+            "date_from": TODAY.isoformat(),
+            "date_to": (TODAY - timedelta(days=1)).isoformat(),
+        },
+    )
+    assert bad_range.status_code == 400
+
+    reconciliation = await client.get(
+        "/api/v1/reports/financial/payment-reconciliation",
+        params={"student_id": student_id},
+    )
+    assert reconciliation.status_code == 200, reconciliation.text
+    rec_body = reconciliation.json()
+    assert len(rec_body["items"]) == 2
+    rec_map = {row["payment_reference"]: row for row in rec_body["items"]}
+    rec_one = rec_map[payment_one_ref]
+    assert rec_one["balanced"] is True
+    assert money(rec_one["amount"]) == Decimal("3000.00")
+    assert money(rec_one["total_allocated"]) == Decimal("3000.00")
+    assert money(rec_one["reversal_allocations"]) == Decimal("500.00")
+    assert money(rec_one["net_allocated"]) == Decimal("2500.00")
+    assert money(rec_one["reversals_total"]) == Decimal("500.00")
+    assert money(rec_one["unallocated_amount"]) == Decimal("0.00")
+    rec_two = rec_map[payment_two_ref]
+    assert rec_two["balanced"] is True
+    assert money(rec_two["amount"]) == Decimal("2500.00")
+    assert money(rec_two["total_allocated"]) == Decimal("2000.00")
+    assert money(rec_two["refund_allocations"]) == Decimal("500.00")
+    assert money(rec_two["net_allocated"]) == Decimal("1500.00")
+    assert money(rec_two["refunds_total"]) == Decimal("500.00")
+    assert money(rec_two["unallocated_amount"]) == Decimal("500.00")
+    summary = rec_body["summary"]
+    assert summary["payments_checked"] == 2
+    assert summary["balanced_payments"] == 2
+    assert summary["unbalanced_payments"] == 0
+    assert money(summary["total_payments"]) == Decimal("5500.00")
+    assert money(summary["net_allocated_total"]) == Decimal("4000.00")
+    assert money(summary["refunds_total"]) == Decimal("500.00")
+    assert money(summary["reversals_total"]) == Decimal("500.00")
+    assert money(summary["unallocated_total"]) == Decimal("500.00")
+
+
+async def test_financial_reports_permissions(
+    client: AsyncClient,
+    db_session: AsyncSession,
+) -> None:
+    paths = [
+        "/api/v1/reports/financial/student-balances",
+        "/api/v1/reports/financial/invoice-statements",
+        "/api/v1/reports/financial/collections",
+        "/api/v1/reports/financial/outstanding-balances",
+        "/api/v1/reports/financial/payment-reconciliation",
+    ]
+
+    for role in ("TEACHER", "HEAD_TEACHER", "RECEPTIONIST"):
+        await login_role(
+            client,
+            db_session,
+            email=f"{role.lower()}@example.com",
+            role=role,
+        )
+        for path in paths:
+            response = await client.get(path)
+            assert response.status_code == 403, (role, path, response.text)
+
+    await login_role(
+        client,
+        db_session,
+        email="accountant@example.com",
+        role="ACCOUNTANT",
+    )
+    for path in paths:
+        response = await client.get(path)
+        assert response.status_code == 200, (path, response.text)
+
+
+async def test_transaction_rollback(
+    client: AsyncClient,
+    db_session: AsyncSession,
+) -> None:
+    admin = await login_admin(client, db_session)
+    base = await setup_finance_base(db_session)
+
+    category = await create_category(client)
+    structure = await create_structure(client, base)
+    await add_item(client, structure["id"], category["id"], amount="5000.00")
+    invoice = await issue_invoice_for(client, base, structure["id"])
+    method = await create_method(client)
+    payment = await record_payment(
+        client,
+        base,
+        method["id"],
+        amount="3000.00",
+        reference=f"PAY-RB-{uuid4().hex[:8]}",
+    )
+    assert payment.status_code == 201, payment.text
+    payment_id = UUID(payment.json()["id"])
+    invoice_id = UUID(invoice["id"])
+    first = await post_json(
+        client,
+        f"/api/v1/payments/{payment_id}/allocations",
+        {"invoice_id": invoice["id"], "amount": "2000.00"},
+    )
+    assert first.status_code == 201, first.text
+
+    await finance_service.allocate_payment(
+        db_session,
+        payment_id,
+        invoice_id=invoice_id,
+        amount=Decimal("1000.00"),
+        actor=admin,
+    )
+    await db_session.flush()
+    in_transaction = list(
+        (
+            await db_session.execute(
+                select(PaymentAllocation).where(
+                    PaymentAllocation.payment_id == payment_id,
+                )
+            )
+        ).scalars()
+    )
+    assert len(in_transaction) == 2
+
+    await db_session.rollback()
+
+    after_rollback = list(
+        (
+            await db_session.execute(
+                select(PaymentAllocation).where(
+                    PaymentAllocation.payment_id == payment_id,
+                )
+            )
+        ).scalars()
+    )
+    assert len(after_rollback) == 1
+    assert money(after_rollback[0].amount_allocated) == Decimal("2000.00")
+
+    read_invoice = await client.get(f"/api/v1/invoices/{invoice['id']}")
+    assert read_invoice.status_code == 200
+    assert read_invoice.json()["status"] == "PARTIALLY_PAID"
+    assert money(read_invoice.json()["balance"]) == Decimal("3000.00")
+    read_payment = await client.get(f"/api/v1/payments/{payment_id}")
+    assert len(read_payment.json()["allocations"]) == 1
+
+    try:
+        await finance_service.allocate_payment(
+            db_session,
+            payment_id,
+            invoice_id=invoice_id,
+            amount=Decimal("5000.00"),
+            actor=admin,
+        )
+    except BadRequestError:
+        await db_session.rollback()
+    else:
+        raise AssertionError("The over-allocation should fail.")
+
+    still_one = list(
+        (
+            await db_session.execute(
+                select(PaymentAllocation).where(
+                    PaymentAllocation.payment_id == payment_id,
+                )
+            )
+        ).scalars()
+    )
+    assert len(still_one) == 1
+
+
+async def test_concurrent_allocations(test_engine: Any) -> None:
+    ids: dict[str, Any] = {}
+    try:
+        async with AsyncSession(test_engine, expire_on_commit=False) as setup:
+            await seed_identity(setup)
+            user = await identity_service.create_user(
+                setup,
+                email=f"conc-{uuid4().hex[:8]}@example.com",
+                password=PASSWORD,
+                role_name="ACCOUNTANT",
+            )
+            year = AcademicYear(
+                name=f"CONC-{uuid4().hex[:8]}",
+                start_date=YEAR_START,
+                end_date=YEAR_END,
+                status="ACTIVE",
+                is_current=False,
+            )
+            person = Person(first_name="Concurrent", last_name="Student")
+            setup.add_all([year, person])
+            await setup.flush()
+            student = Student(
+                person_id=person.id,
+                admission_number=f"ADM-C-{uuid4().hex[:8]}",
+                admission_date=YEAR_START,
+                status="ACTIVE",
+            )
+            setup.add(student)
+            await setup.flush()
+            enrollment = Enrollment(
+                student_id=student.id,
+                academic_year_id=year.id,
+                enrollment_date=YEAR_START,
+                status="ENROLLED",
+            )
+            setup.add(enrollment)
+            await setup.flush()
+            invoice = Invoice(
+                student_id=student.id,
+                enrollment_id=enrollment.id,
+                academic_year_id=year.id,
+                academic_term_id=None,
+                invoice_number=f"INV-C-{uuid4().hex[:10]}",
+                issue_date=TODAY,
+                due_date=TODAY + timedelta(days=30),
+                total_amount=Decimal("5000.00"),
+                status="ISSUED",
+                issued_at=datetime.now(UTC),
+            )
+            setup.add(invoice)
+            method = PaymentMethod(
+                name="Concurrent Method",
+                code=f"CONC-{uuid4().hex[:6]}",
+            )
+            setup.add(method)
+            await setup.flush()
+            payment = Payment(
+                student_id=student.id,
+                payment_reference=f"PAY-C-{uuid4().hex[:10]}",
+                amount=Decimal("5000.00"),
+                payment_method_id=method.id,
+                payment_date=TODAY,
+                recorded_by=user.id,
+                status="COMPLETED",
+            )
+            setup.add(payment)
+            await setup.commit()
+
+            ids = {
+                "year_id": year.id,
+                "person_id": person.id,
+                "student_id": student.id,
+                "enrollment_id": enrollment.id,
+                "invoice_id": invoice.id,
+                "method_id": method.id,
+                "payment_id": payment.id,
+                "user_id": user.id,
+            }
+
+        actor = SimpleNamespace(id=ids["user_id"])
+
+        async def attempt_allocate() -> str:
+            async with AsyncSession(test_engine, expire_on_commit=False) as session:
+                try:
+                    await finance_service.allocate_payment(
+                        session,
+                        ids["payment_id"],
+                        invoice_id=ids["invoice_id"],
+                        amount=Decimal("5000.00"),
+                        actor=actor,
+                    )
+                    await session.commit()
+                    return "ok"
+                except (BadRequestError, ConflictError):
+                    await session.rollback()
+                    return "rejected"
+
+        results = await asyncio.gather(attempt_allocate(), attempt_allocate())
+        assert sorted(results) == ["ok", "rejected"]
+
+        async with AsyncSession(test_engine, expire_on_commit=False) as check:
+            allocation_total = await check.scalar(
+                select(
+                    func.coalesce(func.sum(PaymentAllocation.amount_allocated), 0),
+                ).where(PaymentAllocation.payment_id == ids["payment_id"])
+            )
+            assert money(allocation_total) == Decimal("5000.00")
+            invoice_row = await check.get(Invoice, ids["invoice_id"])
+            assert invoice_row is not None
+            assert invoice_row.status == "PAID"
+    finally:
+        if ids:
+            async with AsyncSession(test_engine, expire_on_commit=False) as cleanup:
+                await cleanup.execute(
+                    delete(PaymentAllocation).where(
+                        PaymentAllocation.payment_id == ids["payment_id"],
+                    )
+                )
+                await cleanup.execute(
+                    delete(Payment).where(Payment.id == ids["payment_id"]),
+                )
+                await cleanup.execute(
+                    delete(PaymentMethod).where(
+                        PaymentMethod.id == ids["method_id"],
+                    )
+                )
+                await cleanup.execute(
+                    delete(Invoice).where(Invoice.id == ids["invoice_id"]),
+                )
+                await cleanup.execute(
+                    delete(Enrollment).where(
+                        Enrollment.id == ids["enrollment_id"],
+                    )
+                )
+                await cleanup.execute(
+                    delete(Student).where(Student.id == ids["student_id"]),
+                )
+                await cleanup.execute(
+                    delete(Person).where(Person.id == ids["person_id"]),
+                )
+                await cleanup.execute(
+                    delete(AcademicYear).where(
+                        AcademicYear.id == ids["year_id"],
+                    )
+                )
+                await cleanup.commit()

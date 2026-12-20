@@ -10,6 +10,7 @@ from app.api.v1 import (
     documents,
     enrollment,
     finance,
+    finance_reports,
     guardians,
     health,
     mfa,
@@ -58,3 +59,4 @@ api_router.include_router(finance.payment_methods_router)
 api_router.include_router(finance.payments_router)
 api_router.include_router(finance.refunds_router)
 api_router.include_router(finance.adjustment_requests_router)
+api_router.include_router(finance_reports.router)
