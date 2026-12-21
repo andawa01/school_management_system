@@ -130,6 +130,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signingOutRef.current = false
     }
     clearLocalSession()
+    toast.success('Signed out.')
   }, [clearLocalSession])
 
   const value = useMemo(

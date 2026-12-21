@@ -1,5 +1,6 @@
 import type { LucideIcon } from 'lucide-react'
 import { useLocation, useNavigate } from 'react-router-dom'
+import { useAuth } from '@/features/auth/use-auth'
 import {
   LayoutDashboard,
   Users,
@@ -63,6 +64,7 @@ const navItems: NavItem[] = [
 export function Sidebar({ onNavigate }: SidebarProps) {
   const navigate = useNavigate()
   const location = useLocation()
+  const { signOut } = useAuth()
 
   const activeItem =
     navItems.find(
@@ -113,7 +115,11 @@ export function Sidebar({ onNavigate }: SidebarProps) {
       {/* Logout – pinned at bottom */}
       <div className="mt-auto pb-4">
         <button
-          onClick={() => alert('Logout clicked')}
+          onClick={async () => {
+            await signOut()
+            navigate('/auth/login', { replace: true })
+            onNavigate?.()
+          }}
           className="flex items-center gap-3 rounded-md px-3 py-2 cursor-pointer"
           style={{
             color: '#CBD5E1',
