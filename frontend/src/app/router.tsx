@@ -4,6 +4,8 @@ import { AppLayout } from '@/components/layout/app-layout'
 import { AuthLayout } from '@/components/layout/auth-layout'
 import { PlaceholderPage } from '@/components/placeholder-page'
 import { AcademicsPage } from '@/features/academics/academics-page'
+import { AttendancePage } from '@/features/attendance/attendance-page'
+import { AttendanceSessionPage } from '@/features/attendance/attendance-session-page'
 import { ForgotPasswordPage } from '@/features/auth/pages/forgot-password-page'
 import { LoginPage } from '@/features/auth/pages/login-page'
 import { MfaPage } from '@/features/auth/pages/mfa-page'
@@ -136,14 +138,16 @@ export const router = createBrowserRouter([
           },
           {
             path: 'attendance',
-            element: (
-              <PlaceholderPage
-                title="Attendance"
-                description="Full-day attendance and correction workflow."
-                phase="F5"
-              />
-            ),
+            element: <Outlet />,
             handle: { crumb: 'Attendance' },
+            children: [
+              { index: true, element: <AttendancePage /> },
+              {
+                path: ':sessionId',
+                element: <AttendanceSessionPage />,
+                handle: { crumb: 'Attendance session' },
+              },
+            ],
           },
           {
             path: 'assessments',
