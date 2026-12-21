@@ -1,4 +1,4 @@
-import { Navigate, createBrowserRouter } from 'react-router-dom'
+import { Navigate, Outlet, createBrowserRouter } from 'react-router-dom'
 
 import { AppLayout } from '@/components/layout/app-layout'
 import { AuthLayout } from '@/components/layout/auth-layout'
@@ -9,8 +9,14 @@ import { LoginPage } from '@/features/auth/pages/login-page'
 import { MfaPage } from '@/features/auth/pages/mfa-page'
 import { ResetPasswordPage } from '@/features/auth/pages/reset-password-page'
 import { GuestOnly, RequireAuth } from '@/features/auth/route-guards'
+import { GuardianDetailPage } from '@/features/guardians/guardian-detail-page'
+import { GuardiansPage } from '@/features/guardians/guardians-page'
 import { LandingPage } from '@/features/landing/landing-page'
 import { SettingsPage } from '@/features/settings/settings-page'
+import { StaffDetailPage } from '@/features/staff/staff-detail-page'
+import { StaffPage } from '@/features/staff/staff-page'
+import { StudentDetailPage } from '@/features/students/student-detail-page'
+import { StudentsPage } from '@/features/students/students-page'
 import { NotFoundPage } from '@/routes/not-found'
 
 export const router = createBrowserRouter([
@@ -74,36 +80,42 @@ export const router = createBrowserRouter([
           },
           {
             path: 'students',
-            element: (
-              <PlaceholderPage
-                title="Students"
-                description="Student records, admissions and profiles."
-                phase="F3"
-              />
-            ),
+            element: <Outlet />,
             handle: { crumb: 'Students' },
+            children: [
+              { index: true, element: <StudentsPage /> },
+              {
+                path: ':studentId',
+                element: <StudentDetailPage />,
+                handle: { crumb: 'Student details' },
+              },
+            ],
           },
           {
             path: 'guardians',
-            element: (
-              <PlaceholderPage
-                title="Guardians"
-                description="Guardian records and student relationships."
-                phase="F3"
-              />
-            ),
+            element: <Outlet />,
             handle: { crumb: 'Guardians' },
+            children: [
+              { index: true, element: <GuardiansPage /> },
+              {
+                path: ':guardianId',
+                element: <GuardianDetailPage />,
+                handle: { crumb: 'Guardian details' },
+              },
+            ],
           },
           {
             path: 'staff',
-            element: (
-              <PlaceholderPage
-                title="Staff"
-                description="Staff records and departments."
-                phase="F3"
-              />
-            ),
+            element: <Outlet />,
             handle: { crumb: 'Staff' },
+            children: [
+              { index: true, element: <StaffPage /> },
+              {
+                path: ':staffId',
+                element: <StaffDetailPage />,
+                handle: { crumb: 'Staff details' },
+              },
+            ],
           },
           {
             path: 'academics',
