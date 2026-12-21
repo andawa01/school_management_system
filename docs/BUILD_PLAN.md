@@ -3,7 +3,7 @@
 > **Status:** Build Plan v2.0 — Approved Design  
 > **Companion:** `docs/architecture/architecture.md`  
 > **Purpose:** Single source of truth for what we build, in what order, and how we ship it.  
-> **Progress:** P0 to P11 complete. P12 in progress (PR 1 of 1). F0, F1 and F2 merged. F3 implemented on `feature/frontend-people` (awaiting merge).
+> **Progress:** P0 to P11 complete. P12 in progress (PR 1 of 1). F0, F1, F2 and F3 merged. F4 implemented on `feature/frontend-enrollment-timetable` (awaiting merge).
 > **Last updated:** 21 December 2026
 
 **How to read the checkboxes:** `[x]` means done and merged into `develop`. `[ ]` means not done. A tick with a note means done with the stated limit.
@@ -852,7 +852,7 @@ Frontend development is integrated with backend phases. Each workflow should be 
 
 ## F3 — People Management
 
-**Branch:** `feature/frontend-people` _(all items implemented; awaiting commit and merge into `develop`)_
+**Branch:** `feature/frontend-people` _(merged in PR #29)_
 
 - [x] Student list and filters.
 - [x] Student detail page.
@@ -866,20 +866,20 @@ Frontend development is integrated with backend phases. Each workflow should be 
 
 ## F4 — Enrollment and Timetable
 
-**Branch:** `feature/frontend-enrollment-timetable`
+**Branch:** `feature/frontend-enrollment-timetable` _(all items implemented; awaiting commit and merge into `develop`)_
 
-- [ ] Enrollment workflow.
-- [ ] Unassigned student list.
-- [ ] Class placement workflow.
-- [ ] Transfer workflow.
-- [ ] Promotion review.
-- [ ] Class roster.
-- [ ] Class-teacher assignment.
-- [ ] Class-subject-teacher assignment.
-- [ ] Timetable editor.
-- [ ] Timetable conflict feedback.
-- [ ] Class timetable view.
-- [ ] Teacher timetable view.
+- [x] Enrollment workflow.
+- [x] Unassigned student list.
+- [x] Class placement workflow.
+- [x] Transfer workflow.
+- [x] Promotion review.
+- [x] Class roster.
+- [x] Class-teacher assignment.
+- [x] Class-subject-teacher assignment.
+- [x] Timetable editor.
+- [x] Timetable conflict feedback.
+- [x] Class timetable view.
+- [x] Teacher timetable view.
 
 ## F5 — Attendance
 
@@ -1026,8 +1026,8 @@ Update this table as implementation progresses.
 | F0 | Frontend foundation | feature/frontend-foundation | #26 | ☑ |
 | F1 | Authentication | feature/frontend-auth | #27 | ☑ |
 | F2 | School and academics | feature/frontend-academics | #28 | ☑ |
-| F3 | People management | feature/frontend-people | — | ◐ |
-| F4 | Enrollment and timetable | | | ☐ |
+| F3 | People management | feature/frontend-people | #29 | ☑ |
+| F4 | Enrollment and timetable | feature/frontend-enrollment-timetable | — | ◐ |
 | F5 | Attendance | | | ☐ |
 | F6 | Assessments and results | | | ☐ |
 | F7 | Finance | | | ☐ |
