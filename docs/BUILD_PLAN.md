@@ -3,7 +3,7 @@
 > **Status:** Build Plan v2.0 — Approved Design  
 > **Companion:** `docs/architecture/architecture.md`  
 > **Purpose:** Single source of truth for what we build, in what order, and how we ship it.  
-> **Progress:** P0 to P11 complete. P12 in progress (PR 1 of 1). F0, F1, F2 and F3 merged. F4 implemented on `feature/frontend-enrollment-timetable` (awaiting merge).
+> **Progress:** P0 to P11 complete. P12 in progress (PR 1 of 1). F0, F1, F2, F3 and F4 merged. F5 implemented on `feature/frontend-attendance` (awaiting merge).
 > **Last updated:** 21 December 2026
 
 **How to read the checkboxes:** `[x]` means done and merged into `develop`. `[ ]` means not done. A tick with a note means done with the stated limit.
@@ -866,7 +866,7 @@ Frontend development is integrated with backend phases. Each workflow should be 
 
 ## F4 — Enrollment and Timetable
 
-**Branch:** `feature/frontend-enrollment-timetable` _(all items implemented; awaiting commit and merge into `develop`)_
+**Branch:** `feature/frontend-enrollment-timetable` _(merged in PR #30)_
 
 - [x] Enrollment workflow.
 - [x] Unassigned student list.
@@ -883,16 +883,16 @@ Frontend development is integrated with backend phases. Each workflow should be 
 
 ## F5 — Attendance
 
-**Branch:** `feature/frontend-attendance`
+**Branch:** `feature/frontend-attendance` _(all items implemented; awaiting commit and merge into `develop`)_
 
-- [ ] Teacher selects assigned class.
-- [ ] Bulk full-day attendance entry.
-- [ ] Attendance submission.
-- [ ] Attendance history.
-- [ ] Attendance summary.
-- [ ] Correction request form.
-- [ ] Authorized correction review.
-- [ ] Locked-session handling.
+- [x] Teacher selects assigned class.
+- [x] Bulk full-day attendance entry.
+- [x] Attendance submission.
+- [x] Attendance history.
+- [x] Attendance summary.
+- [x] Correction request form.
+- [x] Authorized correction review.
+- [x] Locked-session handling.
 
 ## F6 — Assessments and Results
 
@@ -1027,8 +1027,8 @@ Update this table as implementation progresses.
 | F1 | Authentication | feature/frontend-auth | #27 | ☑ |
 | F2 | School and academics | feature/frontend-academics | #28 | ☑ |
 | F3 | People management | feature/frontend-people | #29 | ☑ |
-| F4 | Enrollment and timetable | feature/frontend-enrollment-timetable | — | ◐ |
-| F5 | Attendance | | | ☐ |
+| F4 | Enrollment and timetable | feature/frontend-enrollment-timetable | #30 | ☑ |
+| F5 | Attendance | feature/frontend-attendance | — | ◐ |
 | F6 | Assessments and results | | | ☐ |
 | F7 | Finance | | | ☐ |
 | F8 | Communications | | | ☐ |
