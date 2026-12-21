@@ -247,4 +247,64 @@ export const api = createClient<paths>({
 api.use(csrfMiddleware)
 api.use(errorMiddleware)
 
+async function toApiError(response: Response): Promise<ApiError> {
+  let problem: ProblemDetails = {}
+  const contentType = response.headers.get('content-type') ?? ''
+  if (contentType.includes('json')) {
+    try {
+      problem = (await response.json()) as ProblemDetails
+    } catch {
+      problem = {}
+    }
+  }
+  return new ApiError(response.status, {
+    ...problem,
+    title: problem.title ?? response.statusText,
+  })
+}
+
+/** POST a multipart form with the CSRF header and session refresh. */
+export async function apiUpload<T>(path: string, body: FormData): Promise<T> {
+  const headers = new Headers()
+  const csrfToken = readCookie(CSRF_COOKIE_NAME)
+  if (csrfToken) {
+    headers.set(CSRF_HEADER_NAME, csrfToken)
+  }
+  const response = await fetchWithRefresh(`${API_ORIGIN}${path}`, {
+    method: 'POST',
+    credentials: 'include',
+    headers,
+    body,
+  })
+  if (!response.ok) {
+    throw await toApiError(response)
+  }
+  return (await response.json()) as T
+}
+
+/** Download a private file through the API and save it in the browser. */
+export async function apiDownload(
+  path: string,
+  fallbackFilename: string,
+): Promise<void> {
+  const response = await fetchWithRefresh(`${API_ORIGIN}${path}`, {
+    credentials: 'include',
+  })
+  if (!response.ok) {
+    throw await toApiError(response)
+  }
+  const blob = await response.blob()
+  const disposition = response.headers.get('content-disposition') ?? ''
+  const match = /filename="?([^";]+)"?/i.exec(disposition)
+  const filename = match?.[1] ?? fallbackFilename
+  const url = URL.createObjectURL(blob)
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = filename
+  document.body.appendChild(anchor)
+  anchor.click()
+  anchor.remove()
+  URL.revokeObjectURL(url)
+}
+
 export type { paths }
