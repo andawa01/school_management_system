@@ -28,7 +28,7 @@ export function AppLayout() {
         </div>
       ) : null}
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col lg:ml-64">
         <Topbar onOpenNav={() => setMobileNavOpen(true)} />
         <main className="flex-1 p-4 md:p-6 lg:p-8">
           <Outlet />

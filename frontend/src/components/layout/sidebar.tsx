@@ -1,62 +1,131 @@
-import { Link, NavLink } from 'react-router-dom'
-import { School } from 'lucide-react'
-
-import { getNavSections } from '@/app/navigation'
-import { useAuth } from '@/features/auth/use-auth'
-import { cn } from '@/lib/utils'
+import type { LucideIcon } from 'lucide-react'
+import { useLocation, useNavigate } from 'react-router-dom'
+import {
+  LayoutDashboard,
+  Users,
+  Briefcase,
+  BookOpen,
+  CalendarCheck,
+  ClipboardCheck,
+  Award,
+  Wallet,
+  Megaphone,
+  FileText,
+  Settings,
+  LogOut,
+} from 'lucide-react'
 
 export interface SidebarProps {
   onNavigate?: () => void
 }
 
+type NavItem = {
+  key: string
+  label: string
+  path: string
+  Icon: LucideIcon
+}
+
+const navItems: NavItem[] = [
+  {
+    key: 'dashboard',
+    label: 'Dashboard',
+    path: '/app/dashboard',
+    Icon: LayoutDashboard,
+  },
+  { key: 'students', label: 'Students', path: '/app/students', Icon: Users },
+  { key: 'staff', label: 'Staff', path: '/app/staff', Icon: Briefcase },
+  { key: 'academics', label: 'Academics', path: '/app/academics', Icon: BookOpen },
+  {
+    key: 'attendance',
+    label: 'Attendance',
+    path: '/app/attendance',
+    Icon: CalendarCheck,
+  },
+  {
+    key: 'assessments',
+    label: 'Assessments',
+    path: '/app/assessments',
+    Icon: ClipboardCheck,
+  },
+  { key: 'results', label: 'Results', path: '/app/results', Icon: Award },
+  { key: 'finance', label: 'Finance', path: '/app/finance', Icon: Wallet },
+  {
+    key: 'communications',
+    label: 'Communications',
+    path: '/app/communications',
+    Icon: Megaphone,
+  },
+  { key: 'reports', label: 'Reports', path: '/app/reports', Icon: FileText },
+  { key: 'settings', label: 'Settings', path: '/app/settings', Icon: Settings },
+]
+
 export function Sidebar({ onNavigate }: SidebarProps) {
-  const { user } = useAuth()
-  const sections = getNavSections(user?.permissions ?? [])
+  const navigate = useNavigate()
+  const location = useLocation()
+
+  const activeItem =
+    navItems.find(
+      (item) =>
+        location.pathname === item.path ||
+        location.pathname.startsWith(item.path + '/'),
+    )?.key ?? 'dashboard'
+
+  const handleNavigate = (item: NavItem) => {
+    navigate(item.path)
+    onNavigate?.()
+  }
 
   return (
-    <div className="flex h-full flex-col">
-      <Link
-        to="/app/dashboard"
-        onClick={onNavigate}
-        className="flex items-center gap-3 border-b px-4 py-4"
-      >
-        <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-          <School className="size-4" aria-hidden="true" />
-        </span>
-        <span className="min-w-0 leading-tight">
-          <span className="block truncate text-sm font-semibold">
-            School Management
-          </span>
-          <span className="block text-xs text-muted-foreground">Version 1</span>
-        </span>
-      </Link>
-      <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-4" aria-label="Main">
-        {sections.map((section) => (
-          <div key={section.label} className="space-y-1">
-            <p className="px-3 text-xs font-medium tracking-wide text-muted-foreground uppercase">
-              {section.label}
-            </p>
-            {section.items.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                onClick={onNavigate}
-                className={({ isActive }) =>
-                  cn(
-                    'flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors',
-                    isActive
-                      ? 'bg-sidebar-accent text-sidebar-accent-foreground'
-                      : 'text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
-                  )
-                }
-              >
-                <item.icon className="size-4 shrink-0" aria-hidden="true" />
-                {item.label}
-              </NavLink>
-            ))}
-          </div>
-        ))}
+    <aside className="fixed left-0 top-0 h-screen w-60 flex flex-col bg-[#0C2340] border-r border-sidebar-2 z-20">
+      {/* Brand area – centered */}
+      <div className="flex flex-col items-center pt-4">
+        <div className="w-11 h-11 rounded-lg bg-[#F5F0EB] mb-2 flex items-center justify-center">
+          <LayoutDashboard className="size-5 text-[#0C2340]" aria-hidden="true" />
+        </div>
+        <span className="text-white text-xs font-bold tracking-wide">Pinecrest</span>
+        <span className="text-[#F5F0EB] text-xs">Academy</span>
+      </div>
+
+      <nav className="flex-1 overflow-y-auto px-3 py-2 space-y-2">
+        {navItems.map(({ key, label, path, Icon }) => {
+          const isActive = activeItem === key
+          return (
+            <button
+              key={key}
+              type="button"
+              onClick={() => handleNavigate({ key, label, path, Icon })}
+              className="flex items-center gap-3 rounded-md px-3 py-2 cursor-pointer"
+              style={{
+                color: isActive ? '#FFFFFF' : '#CBD5E1',
+                background: isActive ? '#1665D8' : 'transparent',
+                fontWeight: isActive ? '500' : 'medium',
+                transition: 'color 0.2s, background 0.2s',
+              }}
+            >
+              <Icon className="size-4 shrink-0" aria-hidden="true" />
+              <span>{label}</span>
+            </button>
+          )
+        })}
       </nav>
-    </div>
+
+      {/* Logout – pinned at bottom */}
+      <div className="mt-auto pb-4">
+        <button
+          onClick={() => alert('Logout clicked')}
+          className="flex items-center gap-3 rounded-md px-3 py-2 cursor-pointer"
+          style={{
+            color: '#CBD5E1',
+            background: 'transparent',
+            fontWeight: 'medium',
+            transition: 'color 0.2s',
+          }}
+        >
+          <LogOut className="size-4 shrink-0" aria-hidden="true" />
+          <span>Logout</span>
+        </button>
+      </div>
+    </aside>
   )
 }

@@ -3,12 +3,14 @@ import { Navigate, createBrowserRouter } from 'react-router-dom'
 import { AppLayout } from '@/components/layout/app-layout'
 import { AuthLayout } from '@/components/layout/auth-layout'
 import { PlaceholderPage } from '@/components/placeholder-page'
+import { AcademicsPage } from '@/features/academics/academics-page'
 import { ForgotPasswordPage } from '@/features/auth/pages/forgot-password-page'
 import { LoginPage } from '@/features/auth/pages/login-page'
 import { MfaPage } from '@/features/auth/pages/mfa-page'
 import { ResetPasswordPage } from '@/features/auth/pages/reset-password-page'
 import { GuestOnly, RequireAuth } from '@/features/auth/route-guards'
 import { LandingPage } from '@/features/landing/landing-page'
+import { SettingsPage } from '@/features/settings/settings-page'
 import { NotFoundPage } from '@/routes/not-found'
 
 export const router = createBrowserRouter([
@@ -105,13 +107,7 @@ export const router = createBrowserRouter([
           },
           {
             path: 'academics',
-            element: (
-              <PlaceholderPage
-                title="Academics"
-                description="Academic years, terms, grades, classes, subjects and rooms."
-                phase="F2"
-              />
-            ),
+            element: <AcademicsPage />,
             handle: { crumb: 'Academics' },
           },
           {
@@ -215,13 +211,7 @@ export const router = createBrowserRouter([
           },
           {
             path: 'settings',
-            element: (
-              <PlaceholderPage
-                title="Settings"
-                description="School profile and system settings."
-                phase="F2"
-              />
-            ),
+            element: <SettingsPage />,
             handle: { crumb: 'Settings' },
           },
           {
