@@ -3,8 +3,8 @@
 > **Status:** Build Plan v2.0 — Approved Design  
 > **Companion:** `docs/architecture/architecture.md`  
 > **Purpose:** Single source of truth for what we build, in what order, and how we ship it.  
-> **Progress:** P0 to P11 complete. P12 in progress (PR 1 of 1).
-> **Last updated:** 20 December 2026
+> **Progress:** P0 to P11 complete. P12 in progress (PR 1 of 1). F0 merged. F1 implemented on `feature/frontend-auth` (awaiting merge).
+> **Last updated:** 21 December 2026
 
 **How to read the checkboxes:** `[x]` means done and merged into `develop`. `[ ]` means not done. A tick with a note means done with the stated limit.
 
@@ -824,18 +824,18 @@ Frontend development is integrated with backend phases. Each workflow should be 
 
 ## F1 — Authentication and Access
 
-**Branch:** `feature/frontend-auth`
+**Branch:** `feature/frontend-auth` _(all items implemented; awaiting commit and merge into `develop`)_
 
-- [ ] Login screen.
-- [ ] Forgot-password screen.
-- [ ] Reset-password screen.
-- [ ] MFA verification.
-- [ ] Authentication context.
-- [ ] Protected routes.
-- [ ] Role-based navigation.
-- [ ] Session refresh.
-- [ ] Logout.
-- [ ] Session-expiry handling.
+- [x] Login screen.
+- [x] Forgot-password screen.
+- [x] Reset-password screen.
+- [x] MFA verification.
+- [x] Authentication context.
+- [x] Protected routes.
+- [x] Role-based navigation.
+- [x] Session refresh.
+- [x] Logout.
+- [x] Session-expiry handling.
 
 ## F2 — School and Academic Management
 
@@ -1023,8 +1023,8 @@ Update this table as implementation progresses.
 | P10 | Communications | feature/communications | #23 | ☑ |
 | P11 | Reports and exports | feature/reports | #24 | ☑ |
 | P12 | Hardening and deployment | feature/production-hardening | — | ◐ |
-| F0 | Frontend foundation | | | ☐ |
-| F1 | Authentication | | | ☐ |
+| F0 | Frontend foundation | feature/frontend-foundation | #26 | ☑ |
+| F1 | Authentication | feature/frontend-auth | — | ◐ |
 | F2 | School and academics | | | ☐ |
 | F3 | People management | | | ☐ |
 | F4 | Enrollment and timetable | | | ☐ |

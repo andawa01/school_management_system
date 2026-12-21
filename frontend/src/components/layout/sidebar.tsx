@@ -1,7 +1,8 @@
 import { Link, NavLink } from 'react-router-dom'
 import { School } from 'lucide-react'
 
-import { navSections } from '@/app/navigation'
+import { getNavSections } from '@/app/navigation'
+import { useAuth } from '@/features/auth/use-auth'
 import { cn } from '@/lib/utils'
 
 export interface SidebarProps {
@@ -9,6 +10,9 @@ export interface SidebarProps {
 }
 
 export function Sidebar({ onNavigate }: SidebarProps) {
+  const { user } = useAuth()
+  const sections = getNavSections(user?.permissions ?? [])
+
   return (
     <div className="flex h-full flex-col">
       <Link
@@ -27,7 +31,7 @@ export function Sidebar({ onNavigate }: SidebarProps) {
         </span>
       </Link>
       <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-4" aria-label="Main">
-        {navSections.map((section) => (
+        {sections.map((section) => (
           <div key={section.label} className="space-y-1">
             <p className="px-3 text-xs font-medium tracking-wide text-muted-foreground uppercase">
               {section.label}
