@@ -9,6 +9,7 @@ import { LoginPage } from '@/features/auth/pages/login-page'
 import { MfaPage } from '@/features/auth/pages/mfa-page'
 import { ResetPasswordPage } from '@/features/auth/pages/reset-password-page'
 import { GuestOnly, RequireAuth } from '@/features/auth/route-guards'
+import { EnrollmentPage } from '@/features/enrollment/enrollment-page'
 import { GuardianDetailPage } from '@/features/guardians/guardian-detail-page'
 import { GuardiansPage } from '@/features/guardians/guardians-page'
 import { LandingPage } from '@/features/landing/landing-page'
@@ -17,6 +18,7 @@ import { StaffDetailPage } from '@/features/staff/staff-detail-page'
 import { StaffPage } from '@/features/staff/staff-page'
 import { StudentDetailPage } from '@/features/students/student-detail-page'
 import { StudentsPage } from '@/features/students/students-page'
+import { TimetablePage } from '@/features/timetable/timetable-page'
 import { NotFoundPage } from '@/routes/not-found'
 
 export const router = createBrowserRouter([
@@ -124,24 +126,12 @@ export const router = createBrowserRouter([
           },
           {
             path: 'enrollment',
-            element: (
-              <PlaceholderPage
-                title="Enrollment"
-                description="Enrollments, class placements, transfers and promotion."
-                phase="F4"
-              />
-            ),
+            element: <EnrollmentPage />,
             handle: { crumb: 'Enrollment' },
           },
           {
             path: 'timetable',
-            element: (
-              <PlaceholderPage
-                title="Timetable"
-                description="Class, teacher and room schedules."
-                phase="F4"
-              />
-            ),
+            element: <TimetablePage />,
             handle: { crumb: 'Timetable' },
           },
           {
