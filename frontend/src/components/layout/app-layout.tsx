@@ -9,7 +9,7 @@ export function AppLayout() {
 
   return (
     <div className="flex min-h-svh bg-muted/30">
-      <aside className="hidden w-64 shrink-0 border-r bg-sidebar lg:block">
+      <aside className="hidden w-60 shrink-0 border-r bg-sidebar lg:block">
         <div className="sticky top-0 h-svh">
           <Sidebar />
         </div>
@@ -28,7 +28,7 @@ export function AppLayout() {
         </div>
       ) : null}
 
-      <div className="flex min-w-0 flex-1 flex-col lg:ml-64">
+      <div className="flex min-w-0 flex-1 flex-col">
         <Topbar onOpenNav={() => setMobileNavOpen(true)} />
         <main className="flex-1 p-4 md:p-6 lg:p-8">
           <Outlet />
