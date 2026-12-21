@@ -117,7 +117,7 @@ export function Sidebar({ onNavigate }: SidebarProps) {
         <button
           onClick={async () => {
             await signOut()
-            navigate('/auth/login', { replace: true })
+            navigate('/', { replace: true })
             onNavigate?.()
           }}
           className="flex items-center gap-3 rounded-md px-3 py-2 cursor-pointer"
