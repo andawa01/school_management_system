@@ -9,7 +9,7 @@ export function AppLayout() {
 
   return (
     <div className="flex min-h-svh bg-muted/30">
-      <aside className="hidden w-64 shrink-0 border-r bg-sidebar lg:block">
+      <aside className="hidden w-60 shrink-0 border-r bg-sidebar lg:block">
         <div className="sticky top-0 h-svh">
           <Sidebar />
         </div>

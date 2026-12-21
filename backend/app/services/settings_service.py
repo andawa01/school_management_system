@@ -17,7 +17,10 @@ from app.models.identity import User
 from app.models.settings import SchoolSettings, SystemSetting
 
 CURRENCY_PATTERN = re.compile(r"^[A-Z]{3}$")
-ADMISSION_PLACEHOLDERS = {"{year}", "{sequence}"}
+ADMISSION_FORMAT_PLACEHOLDERS = {
+    "year": re.compile(r"\{year(?::[^}]*)?\}"),
+    "sequence": re.compile(r"\{sequence(?::[^}]*)?\}"),
+}
 
 
 @dataclass(frozen=True)
@@ -184,7 +187,7 @@ def validate_setting_value(key: str, value: Any) -> Any:
     normalized = value.strip()
 
     if key == "admission_number_format" and not all(
-        placeholder in normalized for placeholder in ADMISSION_PLACEHOLDERS
+        pattern.search(normalized) for pattern in ADMISSION_FORMAT_PLACEHOLDERS.values()
     ):
         raise BadRequestError(
             "The admission number format must contain {year} and {sequence}.",

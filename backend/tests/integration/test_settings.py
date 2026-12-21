@@ -272,6 +272,14 @@ async def test_bad_setting_values_are_rejected(
     )
     assert bad_format.status_code == 400
 
+    padded_format = await client.put(
+        "/api/v1/settings/system/admission_number_format",
+        json={"value": "PCA-{year}-{sequence:04d}"},
+        headers=csrf_headers(client),
+    )
+    assert padded_format.status_code == 200
+    assert padded_format.json()["value"] == "PCA-{year}-{sequence:04d}"
+
 
 async def test_setting_changes_are_audited(
     client: AsyncClient,

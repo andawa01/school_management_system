@@ -79,6 +79,7 @@ function VerifyMfaForm({ challenge }: { challenge: MfaChallenge }) {
       if (data.status === 'authenticated' && data.user) {
         setUser(data.user)
         clearChallenge()
+        toast.success('Signed in successfully.')
         navigate(challenge.redirectTo ?? '/app/dashboard', { replace: true })
       } else {
         setFormError('The server returned an unexpected verification result.')
@@ -229,6 +230,7 @@ function EnrollMfaForm({ challenge }: { challenge: MfaChallenge }) {
     try {
       await refreshUser()
       clearChallenge()
+      toast.success('Two-step verification enabled.')
       navigate(challenge.redirectTo ?? '/app/dashboard', { replace: true })
     } catch (error) {
       setFormError(getErrorMessage(error))

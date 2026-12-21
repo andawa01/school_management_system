@@ -4,6 +4,7 @@ import { useMutation } from '@tanstack/react-query'
 import { Eye, EyeOff, LoaderCircle, Lock, LogIn, Mail } from 'lucide-react'
 import { useForm } from 'react-hook-form'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { toast } from 'sonner'
 import { z } from 'zod'
 
 import { api, getErrorMessage } from '@/api/client'
@@ -88,6 +89,7 @@ export function LoginPage() {
       if (data.status === 'authenticated' && data.user) {
         clearChallenge()
         setUser(data.user)
+        toast.success('Signed in successfully.')
         navigate(redirectTo, { replace: true })
         return
       }
