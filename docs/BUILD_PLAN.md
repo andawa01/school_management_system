@@ -931,13 +931,13 @@ Frontend development is integrated with backend phases. Each workflow should be 
 
 **Branch:** `feature/frontend-communications`
 
-- [ ] In-app notification list.
-- [ ] Notification read status.
-- [ ] Notification preferences.
-- [ ] Announcement creation and publishing.
-- [ ] Announcement audience selection.
-- [ ] Academic calendar management.
-- [ ] Notification delivery status for authorized administrators.
+- [x] In-app notification list.
+- [x] Notification read status.
+- [x] Notification preferences.
+- [x] Announcement creation and publishing.
+- [x] Announcement audience selection.
+- [x] Academic calendar management.
+- [x] Notification delivery status for authorized administrators.
 
 ## F9 — Documents, Reports and Dashboards
 
@@ -1030,8 +1030,8 @@ Update this table as implementation progresses.
 | F4 | Enrollment and timetable | feature/frontend-enrollment-timetable | #30 | ☑ |
 | F5 | Attendance | feature/frontend-attendance | #31 | ☑ |
 | F6 | Assessments and results | feature/frontend-assessments | #32 | ☑ |
-| F7 | Finance | feature/frontend-finance | — | ◐ |
-| F8 | Communications | | | ☐ |
+| F7 | Finance | feature/frontend-finance | — | ☑ |
+| F8 | Communications | feature/frontend-communications | — | ◐ |
 | F9 | Reports and dashboards | | | ☐ |
 | F10 | Polish and release | | | ☐ |
 
