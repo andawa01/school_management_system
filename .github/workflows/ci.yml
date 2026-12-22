@@ -71,7 +71,11 @@ jobs:
         run: mypy app
 
       - name: Dependency audit (pip-audit)
-        run: pip-audit -r requirements.txt
+        # CVE-2026-137940: Pillow 13.1.0 is the fix, but it is not on PyPI yet
+        # (latest is 13.0.0), so the upgrade is not possible now. Pillow is
+        # only installed by WeasyPrint, and the app does not use ImageMath.
+        # Remove this ignore when Pillow 13.1.0 is available and pinned.
+        run: pip-audit -r requirements.txt --ignore-vuln CVE-2026-137940
 
       - name: Test (pytest)
         run: pytest
