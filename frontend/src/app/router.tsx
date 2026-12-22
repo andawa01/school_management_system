@@ -13,6 +13,7 @@ import { LoginPage } from '@/features/auth/pages/login-page'
 import { MfaPage } from '@/features/auth/pages/mfa-page'
 import { ResetPasswordPage } from '@/features/auth/pages/reset-password-page'
 import { GuestOnly, RequireAuth } from '@/features/auth/route-guards'
+import { CommunicationsPage } from '@/features/communications/communications-page'
 import { EnrollmentPage } from '@/features/enrollment/enrollment-page'
 import { FinancePage } from '@/features/finance/finance-page'
 import { InvoiceDetailPage } from '@/features/finance/invoice-detail-page'
@@ -193,13 +194,7 @@ export const router = createBrowserRouter([
           },
           {
             path: 'communications',
-            element: (
-              <PlaceholderPage
-                title="Communications"
-                description="Notifications, announcements and the academic calendar."
-                phase="F8"
-              />
-            ),
+            element: <CommunicationsPage />,
             handle: { crumb: 'Communications' },
           },
           {
