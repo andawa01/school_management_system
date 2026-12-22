@@ -3,7 +3,7 @@
 > **Status:** Build Plan v2.0 — Approved Design  
 > **Companion:** `docs/architecture/architecture.md`  
 > **Purpose:** Single source of truth for what we build, in what order, and how we ship it.  
-> **Progress:** P0 to P11 complete. P12 in progress (PR 1 of 1). F0, F1, F2, F3, F4 and F5 merged. F6 implemented on `feature/frontend-assessments` (awaiting merge).
+> **Progress:** P0 to P11 complete. P12 in progress (PR 1 of 1). F0, F1, F2, F3, F4, F5 and F6 merged. F7 in progress on `feature/frontend-finance`.
 > **Last updated:** 22 December 2026
 
 **How to read the checkboxes:** `[x]` means done and merged into `develop`. `[ ]` means not done. A tick with a note means done with the stated limit.
@@ -896,7 +896,7 @@ Frontend development is integrated with backend phases. Each workflow should be 
 
 ## F6 — Assessments and Results
 
-**Branch:** `feature/frontend-assessments` _(all items implemented; awaiting commit and merge into `develop`)_
+**Branch:** `feature/frontend-assessments` _(merged in PR #32)_
 
 - [x] Grading-scale management.
 - [x] Assessment creation.
@@ -913,19 +913,19 @@ Frontend development is integrated with backend phases. Each workflow should be 
 
 **Branch:** `feature/frontend-finance`
 
-- [ ] Fee category management.
-- [ ] Fee structure editor.
-- [ ] Fee discount workflow.
-- [ ] Invoice generation.
-- [ ] Invoice list and detail.
-- [ ] Invoice adjustment workflow.
-- [ ] Payment recording.
-- [ ] Payment allocation.
-- [ ] Receipt view and download.
-- [ ] Refund request and review.
-- [ ] Payment reversal workflow.
-- [ ] Payment reconciliation.
-- [ ] Financial reports.
+- [x] Fee category management.
+- [x] Fee structure editor.
+- [x] Fee discount workflow.
+- [x] Invoice generation.
+- [x] Invoice list and detail.
+- [x] Invoice adjustment workflow.
+- [x] Payment recording.
+- [x] Payment allocation.
+- [x] Receipt view and download.
+- [x] Refund request and review.
+- [x] Payment reversal workflow.
+- [x] Payment reconciliation.
+- [x] Financial reports.
 
 ## F8 — Communications
 
@@ -1029,8 +1029,8 @@ Update this table as implementation progresses.
 | F3 | People management | feature/frontend-people | #29 | ☑ |
 | F4 | Enrollment and timetable | feature/frontend-enrollment-timetable | #30 | ☑ |
 | F5 | Attendance | feature/frontend-attendance | #31 | ☑ |
-| F6 | Assessments and results | feature/frontend-assessments | — | ◐ |
-| F7 | Finance | | | ☐ |
+| F6 | Assessments and results | feature/frontend-assessments | #32 | ☑ |
+| F7 | Finance | feature/frontend-finance | — | ◐ |
 | F8 | Communications | | | ☐ |
 | F9 | Reports and dashboards | | | ☐ |
 | F10 | Polish and release | | | ☐ |
