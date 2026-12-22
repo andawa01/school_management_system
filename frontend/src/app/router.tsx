@@ -4,6 +4,8 @@ import { AppLayout } from '@/components/layout/app-layout'
 import { AuthLayout } from '@/components/layout/auth-layout'
 import { PlaceholderPage } from '@/components/placeholder-page'
 import { AcademicsPage } from '@/features/academics/academics-page'
+import { AssessmentDetailPage } from '@/features/assessments/assessment-detail-page'
+import { AssessmentsPage } from '@/features/assessments/assessments-page'
 import { AttendancePage } from '@/features/attendance/attendance-page'
 import { AttendanceSessionPage } from '@/features/attendance/attendance-session-page'
 import { ForgotPasswordPage } from '@/features/auth/pages/forgot-password-page'
@@ -15,6 +17,7 @@ import { EnrollmentPage } from '@/features/enrollment/enrollment-page'
 import { GuardianDetailPage } from '@/features/guardians/guardian-detail-page'
 import { GuardiansPage } from '@/features/guardians/guardians-page'
 import { LandingPage } from '@/features/landing/landing-page'
+import { ResultsPage } from '@/features/results/results-page'
 import { SettingsPage } from '@/features/settings/settings-page'
 import { StaffDetailPage } from '@/features/staff/staff-detail-page'
 import { StaffPage } from '@/features/staff/staff-page'
@@ -151,24 +154,20 @@ export const router = createBrowserRouter([
           },
           {
             path: 'assessments',
-            element: (
-              <PlaceholderPage
-                title="Assessments"
-                description="Assessment setup, marks entry, submission and review."
-                phase="F6"
-              />
-            ),
+            element: <Outlet />,
             handle: { crumb: 'Assessments' },
+            children: [
+              { index: true, element: <AssessmentsPage /> },
+              {
+                path: ':assessmentId',
+                element: <AssessmentDetailPage />,
+                handle: { crumb: 'Assessment details' },
+              },
+            ],
           },
           {
             path: 'results',
-            element: (
-              <PlaceholderPage
-                title="Results"
-                description="Grading, publication, corrections and report cards."
-                phase="F6"
-              />
-            ),
+            element: <ResultsPage />,
             handle: { crumb: 'Results' },
           },
           {

@@ -3,8 +3,8 @@
 > **Status:** Build Plan v2.0 — Approved Design  
 > **Companion:** `docs/architecture/architecture.md`  
 > **Purpose:** Single source of truth for what we build, in what order, and how we ship it.  
-> **Progress:** P0 to P11 complete. P12 in progress (PR 1 of 1). F0, F1, F2, F3 and F4 merged. F5 implemented on `feature/frontend-attendance` (awaiting merge).
-> **Last updated:** 21 December 2026
+> **Progress:** P0 to P11 complete. P12 in progress (PR 1 of 1). F0, F1, F2, F3, F4 and F5 merged. F6 implemented on `feature/frontend-assessments` (awaiting merge).
+> **Last updated:** 22 December 2026
 
 **How to read the checkboxes:** `[x]` means done and merged into `develop`. `[ ]` means not done. A tick with a note means done with the stated limit.
 
@@ -883,7 +883,7 @@ Frontend development is integrated with backend phases. Each workflow should be 
 
 ## F5 — Attendance
 
-**Branch:** `feature/frontend-attendance` _(all items implemented; awaiting commit and merge into `develop`)_
+**Branch:** `feature/frontend-attendance` _(merged in PR #31)_
 
 - [x] Teacher selects assigned class.
 - [x] Bulk full-day attendance entry.
@@ -896,18 +896,18 @@ Frontend development is integrated with backend phases. Each workflow should be 
 
 ## F6 — Assessments and Results
 
-**Branch:** `feature/frontend-assessments`
+**Branch:** `feature/frontend-assessments` _(all items implemented; awaiting commit and merge into `develop`)_
 
-- [ ] Grading-scale management.
-- [ ] Assessment creation.
-- [ ] Assessment list and detail.
-- [ ] Marks entry grid.
-- [ ] Submission workflow.
-- [ ] Review and return workflow.
-- [ ] Approval and publication.
-- [ ] Result correction request.
-- [ ] Published result view.
-- [ ] Report-card preview.
+- [x] Grading-scale management.
+- [x] Assessment creation.
+- [x] Assessment list and detail.
+- [x] Marks entry grid.
+- [x] Submission workflow.
+- [x] Review and return workflow.
+- [x] Approval and publication.
+- [x] Result correction request.
+- [x] Published result view.
+- [x] Report-card preview.
 
 ## F7 — Finance
 
@@ -1028,8 +1028,8 @@ Update this table as implementation progresses.
 | F2 | School and academics | feature/frontend-academics | #28 | ☑ |
 | F3 | People management | feature/frontend-people | #29 | ☑ |
 | F4 | Enrollment and timetable | feature/frontend-enrollment-timetable | #30 | ☑ |
-| F5 | Attendance | feature/frontend-attendance | — | ◐ |
-| F6 | Assessments and results | | | ☐ |
+| F5 | Attendance | feature/frontend-attendance | #31 | ☑ |
+| F6 | Assessments and results | feature/frontend-assessments | — | ◐ |
 | F7 | Finance | | | ☐ |
 | F8 | Communications | | | ☐ |
 | F9 | Reports and dashboards | | | ☐ |
