@@ -3,7 +3,8 @@ import { useQuery } from '@tanstack/react-query'
 import { api } from '@/api/client'
 
 type InvoiceStatus = 'DRAFT' | 'ISSUED' | 'PARTIALLY_PAID' | 'PAID' | 'OVERDUE' | 'VOID'
-type PaymentStatus = 'PENDING' | 'COMPLETED' | 'PARTIALLY_REVERSED' | 'REVERSED' | 'FAILED'
+type PaymentStatus =
+  'PENDING' | 'COMPLETED' | 'PARTIALLY_REVERSED' | 'REVERSED' | 'FAILED'
 type RefundStatus = 'PENDING' | 'APPROVED' | 'COMPLETED' | 'FAILED' | 'REJECTED'
 type AdjustmentRequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED'
 type AdjustmentRequestType = 'REVERSAL' | 'CORRECTION'
@@ -157,13 +158,7 @@ export function usePayments(
 ) {
   const { studentId, status, methodId } = filters
   return useQuery({
-    queryKey: [
-      'finance',
-      'payments',
-      studentId ?? '',
-      status ?? '',
-      methodId ?? '',
-    ],
+    queryKey: ['finance', 'payments', studentId ?? '', status ?? '', methodId ?? ''],
     queryFn: async () => {
       const { data } = await api.GET('/api/v1/payments', {
         params: {

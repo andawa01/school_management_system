@@ -110,10 +110,7 @@ export function addDaysIso(isoDate: string, days: number): string {
   return new Date(date.getTime() - offset).toISOString().slice(0, 10)
 }
 
-export function canReviewAs(
-  userId: string | undefined,
-  requestedBy: string,
-): boolean {
+export function canReviewAs(userId: string | undefined, requestedBy: string): boolean {
   return Boolean(userId) && userId !== requestedBy
 }
 
