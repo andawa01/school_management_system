@@ -943,19 +943,19 @@ Frontend development is integrated with backend phases. Each workflow should be 
 
 **Branch:** `feature/frontend-reports`
 
-- [ ] Student documents.
-- [ ] Staff documents.
-- [ ] Report export requests.
-- [ ] Export status and downloads.
-- [ ] Student reports.
-- [ ] Attendance reports.
-- [ ] Academic reports.
-- [ ] Financial reports.
-- [ ] Admin dashboard.
-- [ ] Head-teacher dashboard.
-- [ ] Teacher dashboard.
-- [ ] Accountant dashboard.
-- [ ] Receptionist dashboard.
+- [x] Student documents.
+- [x] Staff documents.
+- [x] Report export requests.
+- [x] Export status and downloads.
+- [x] Student reports.
+- [x] Attendance reports.
+- [x] Academic reports.
+- [x] Financial reports.
+- [x] Admin dashboard.
+- [x] Head-teacher dashboard.
+- [x] Teacher dashboard.
+- [x] Accountant dashboard.
+- [x] Receptionist dashboard.
 
 ## F10 — Polish and Release
 
@@ -1031,8 +1031,8 @@ Update this table as implementation progresses.
 | F5 | Attendance | feature/frontend-attendance | #31 | ☑ |
 | F6 | Assessments and results | feature/frontend-assessments | #32 | ☑ |
 | F7 | Finance | feature/frontend-finance | — | ☑ |
-| F8 | Communications | feature/frontend-communications | — | ◐ |
-| F9 | Reports and dashboards | | | ☐ |
+| F8 | Communications | feature/frontend-communications | — | ☑ |
+| F9 | Reports and dashboards | feature/frontend-reports | — | ◐ |
 | F10 | Polish and release | | | ☐ |
 
 ---

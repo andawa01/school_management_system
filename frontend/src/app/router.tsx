@@ -2,7 +2,6 @@ import { Navigate, Outlet, createBrowserRouter } from 'react-router-dom'
 
 import { AppLayout } from '@/components/layout/app-layout'
 import { AuthLayout } from '@/components/layout/auth-layout'
-import { PlaceholderPage } from '@/components/placeholder-page'
 import { AcademicsPage } from '@/features/academics/academics-page'
 import { AssessmentDetailPage } from '@/features/assessments/assessment-detail-page'
 import { AssessmentsPage } from '@/features/assessments/assessments-page'
@@ -21,6 +20,9 @@ import { PaymentDetailPage } from '@/features/finance/payment-detail-page'
 import { GuardianDetailPage } from '@/features/guardians/guardian-detail-page'
 import { GuardiansPage } from '@/features/guardians/guardians-page'
 import { LandingPage } from '@/features/landing/landing-page'
+import { DashboardPage } from '@/features/reports/dashboard-page'
+import { DocumentsPage } from '@/features/reports/documents-page'
+import { ReportsPage } from '@/features/reports/reports-page'
 import { ResultsPage } from '@/features/results/results-page'
 import { SettingsPage } from '@/features/settings/settings-page'
 import { StaffDetailPage } from '@/features/staff/staff-detail-page'
@@ -80,13 +82,7 @@ export const router = createBrowserRouter([
           { index: true, element: <Navigate to="/app/dashboard" replace /> },
           {
             path: 'dashboard',
-            element: (
-              <PlaceholderPage
-                title="Dashboard"
-                description="Role-specific overview of the school."
-                phase="F9"
-              />
-            ),
+            element: <DashboardPage />,
             handle: { crumb: 'Dashboard' },
           },
           {
@@ -199,24 +195,12 @@ export const router = createBrowserRouter([
           },
           {
             path: 'documents',
-            element: (
-              <PlaceholderPage
-                title="Documents"
-                description="Student and staff documents."
-                phase="F9"
-              />
-            ),
+            element: <DocumentsPage />,
             handle: { crumb: 'Documents' },
           },
           {
             path: 'reports',
-            element: (
-              <PlaceholderPage
-                title="Reports"
-                description="Reports and exports for each module."
-                phase="F9"
-              />
-            ),
+            element: <ReportsPage />,
             handle: { crumb: 'Reports' },
           },
           {
