@@ -14,6 +14,9 @@ import { MfaPage } from '@/features/auth/pages/mfa-page'
 import { ResetPasswordPage } from '@/features/auth/pages/reset-password-page'
 import { GuestOnly, RequireAuth } from '@/features/auth/route-guards'
 import { EnrollmentPage } from '@/features/enrollment/enrollment-page'
+import { FinancePage } from '@/features/finance/finance-page'
+import { InvoiceDetailPage } from '@/features/finance/invoice-detail-page'
+import { PaymentDetailPage } from '@/features/finance/payment-detail-page'
 import { GuardianDetailPage } from '@/features/guardians/guardian-detail-page'
 import { GuardiansPage } from '@/features/guardians/guardians-page'
 import { LandingPage } from '@/features/landing/landing-page'
@@ -172,14 +175,21 @@ export const router = createBrowserRouter([
           },
           {
             path: 'finance',
-            element: (
-              <PlaceholderPage
-                title="Finance"
-                description="Fees, invoices, payments, refunds and reconciliation."
-                phase="F7"
-              />
-            ),
+            element: <Outlet />,
             handle: { crumb: 'Finance' },
+            children: [
+              { index: true, element: <FinancePage /> },
+              {
+                path: 'invoices/:invoiceId',
+                element: <InvoiceDetailPage />,
+                handle: { crumb: 'Invoice details' },
+              },
+              {
+                path: 'payments/:paymentId',
+                element: <PaymentDetailPage />,
+                handle: { crumb: 'Payment details' },
+              },
+            ],
           },
           {
             path: 'communications',
