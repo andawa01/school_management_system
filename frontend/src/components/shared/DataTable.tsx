@@ -1,5 +1,13 @@
 import { useState, type ReactNode } from 'react'
-import { ChevronDown, ChevronLeft, ChevronRight, Filter, Plus, Search } from 'lucide-react'
+import {
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Filter,
+  Inbox,
+  Plus,
+  Search,
+} from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -54,14 +62,14 @@ export interface SharedDataTableProps<T> {
 
 const ACCENTS = {
   blue: {
-    activeText: 'text-blue-600',
-    activeBg: 'bg-blue-600 text-white border-blue-600',
+    activeBg: 'border-blue-600 bg-blue-600 text-white shadow-sm',
     focus: 'focus:border-blue-400 focus:ring-blue-500/20',
+    hover: 'hover:border-blue-300 hover:text-blue-600',
   },
   emerald: {
-    activeText: 'text-emerald-700',
-    activeBg: 'bg-emerald-700 text-white border-emerald-700',
+    activeBg: 'border-emerald-700 bg-emerald-700 text-white shadow-sm',
     focus: 'focus:border-emerald-500 focus:ring-emerald-500/20',
+    hover: 'hover:border-emerald-300 hover:text-emerald-700',
   },
 } as const
 
@@ -85,8 +93,10 @@ function pageList(current: number, total: number): (number | 'ellipsis')[] {
   return pages
 }
 
-const pageButtonClass =
-  'inline-flex h-8 min-w-8 items-center justify-center rounded-md border border-slate-200 bg-white px-2 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40'
+const iconButtonClass =
+  'inline-flex h-8 min-w-8 items-center justify-center rounded-lg border border-slate-200 bg-white px-2 text-xs font-medium text-slate-600 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-colors hover:bg-slate-50 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-white disabled:hover:text-slate-600'
+
+const skeletonWidths = ['w-28', 'w-40', 'w-24', 'w-32', 'w-36', 'w-20']
 
 export function DataTable<T>({
   columns,
@@ -137,9 +147,9 @@ export function DataTable<T>({
         </Alert>
       ) : null}
 
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
         {hasToolbar ? (
-          <div className="flex flex-col gap-3 border-b border-slate-200 p-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex flex-col gap-3 border-b border-slate-200 bg-white p-4 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex flex-1 flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
               {hasSearch ? (
                 <form
@@ -160,7 +170,7 @@ export function DataTable<T>({
                     value={searchText}
                     onChange={(event) => setSearchText(event.target.value)}
                     className={cn(
-                      'h-9 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-sm text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2',
+                      'h-9 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-sm text-slate-700 shadow-[0_1px_2px_rgba(15,23,42,0.04)] placeholder:text-slate-400 transition-colors focus:outline-none focus:ring-2',
                       accent.focus,
                     )}
                   />
@@ -174,7 +184,7 @@ export function DataTable<T>({
                     value={filter.value}
                     onChange={(event) => filter.onChange(event.target.value)}
                     className={cn(
-                      'h-9 w-full appearance-none rounded-lg border border-slate-200 bg-white pl-3 pr-8 text-sm font-medium text-slate-600 focus:outline-none focus:ring-2 sm:w-auto sm:min-w-36',
+                      'h-9 w-full cursor-pointer appearance-none rounded-lg border border-slate-200 bg-white pl-3 pr-8 text-sm font-medium text-slate-600 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-colors hover:bg-slate-50 focus:outline-none focus:ring-2 sm:w-auto sm:min-w-36',
                       accent.focus,
                     )}
                   >
@@ -198,7 +208,7 @@ export function DataTable<T>({
                 <button
                   type="button"
                   onClick={extraFilterButton.onClick}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-50"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 text-sm font-medium text-slate-600 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-colors hover:bg-slate-50 hover:text-slate-900"
                 >
                   <FilterIcon className="h-4 w-4" aria-hidden="true" />
                   {extraFilterButton.label}
@@ -222,7 +232,7 @@ export function DataTable<T>({
           <div className="px-4 py-8">{emptyState}</div>
         ) : (
           <div className="relative w-full overflow-x-auto">
-            <table className="w-full caption-bottom text-sm">
+            <table className="w-full caption-bottom border-collapse text-sm">
               {caption ? <caption className="sr-only">{caption}</caption> : null}
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50/80">
@@ -245,20 +255,36 @@ export function DataTable<T>({
                 {isLoading ? (
                   Array.from({ length: 5 }, (_, rowIndex) => (
                     <tr key={`skeleton-${rowIndex}`}>
-                      {columns.map((column) => (
-                        <td key={column.key} className="px-4 py-3.5">
-                          <Skeleton className="h-4 w-full max-w-40" />
+                      {columns.map((column, columnIndex) => (
+                        <td
+                          key={column.key}
+                          className={cn('px-4 py-3.5', alignClass(column.align))}
+                        >
+                          <Skeleton
+                            className={cn(
+                              'h-4 max-w-full',
+                              skeletonWidths[(rowIndex + columnIndex) % skeletonWidths.length],
+                              column.align === 'right' ? 'ml-auto' : '',
+                            )}
+                          />
                         </td>
                       ))}
                     </tr>
                   ))
                 ) : data.length === 0 ? (
                   <tr>
-                    <td
-                      colSpan={columns.length}
-                      className="h-24 px-4 py-3.5 text-center text-sm text-slate-500"
-                    >
-                      {emptyMessage}
+                    <td colSpan={columns.length} className="px-4 py-12 text-center">
+                      <div className="mx-auto flex max-w-sm flex-col items-center gap-2">
+                        <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-slate-100 text-slate-400">
+                          <Inbox className="h-5 w-5" aria-hidden="true" />
+                        </span>
+                        <p className="text-sm font-medium text-slate-600">
+                          {emptyMessage}
+                        </p>
+                        <p className="text-xs text-slate-400">
+                          Try a different search or filter.
+                        </p>
+                      </div>
                     </td>
                   </tr>
                 ) : (
@@ -291,16 +317,16 @@ export function DataTable<T>({
           <div className="flex flex-col gap-3 border-t border-slate-200 bg-white px-4 py-3.5 text-xs sm:flex-row sm:items-center sm:justify-between">
             <p className="text-slate-500">
               Showing{' '}
-              <span className="font-medium text-slate-700">
+              <span className="font-semibold text-slate-700">
                 {start}–{end}
               </span>{' '}
-              of <span className="font-medium text-slate-700">{pagination.totalItems}</span>{' '}
+              of <span className="font-semibold text-slate-700">{pagination.totalItems}</span>{' '}
               {pagination.itemLabel}
             </p>
-            <nav aria-label="Pagination" className="flex items-center gap-1">
+            <nav aria-label="Pagination" className="flex flex-wrap items-center gap-1">
               <button
                 type="button"
-                className={pageButtonClass}
+                className={iconButtonClass}
                 aria-label="Previous page"
                 onClick={() => pagination.onPageChange(pagination.page - 1)}
                 disabled={pagination.page <= 1}
@@ -311,7 +337,7 @@ export function DataTable<T>({
                 item === 'ellipsis' ? (
                   <span
                     key={`ellipsis-${index}`}
-                    className="px-1 text-slate-400"
+                    className="px-1.5 text-slate-400"
                     aria-hidden="true"
                   >
                     ...
@@ -323,8 +349,12 @@ export function DataTable<T>({
                     aria-current={item === pagination.page ? 'page' : undefined}
                     onClick={() => pagination.onPageChange(item)}
                     className={cn(
-                      pageButtonClass,
-                      item === pagination.page && accent.activeBg,
+                      iconButtonClass,
+                      item === pagination.page
+                        ? accent.activeBg
+                        : accentColor === 'blue'
+                          ? 'hover:border-blue-300 hover:text-blue-600'
+                          : 'hover:border-emerald-300 hover:text-emerald-700',
                     )}
                   >
                     {item}
@@ -333,7 +363,7 @@ export function DataTable<T>({
               )}
               <button
                 type="button"
-                className={pageButtonClass}
+                className={iconButtonClass}
                 aria-label="Next page"
                 onClick={() => pagination.onPageChange(pagination.page + 1)}
                 disabled={pagination.page >= pagination.totalPages}

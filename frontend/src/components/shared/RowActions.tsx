@@ -3,7 +3,7 @@ import { Eye, MoreHorizontal, Pencil } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 const buttonClass =
-  'inline-flex h-7 w-7 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40'
+  'inline-flex h-7 w-7 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-600 transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40'
 
 export interface RowActionsProps {
   onView?: () => void
@@ -29,7 +29,13 @@ export function RowActions({
   return (
     <div className={cn('flex items-center justify-end gap-1.5', className)}>
       {onView ? (
-        <button type="button" className={buttonClass} onClick={onView} aria-label={viewLabel}>
+        <button
+          type="button"
+          className={buttonClass}
+          onClick={onView}
+          aria-label={viewLabel}
+          title={viewLabel}
+        >
           <Eye className="h-3.5 w-3.5" aria-hidden="true" />
         </button>
       ) : null}
@@ -39,6 +45,7 @@ export function RowActions({
           className={buttonClass}
           onClick={onEdit}
           aria-label={editLabel}
+          title={editLabel}
         >
           <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
         </button>
@@ -49,6 +56,7 @@ export function RowActions({
           className={buttonClass}
           onClick={onMore}
           aria-label={moreLabel}
+          title={moreLabel}
         >
           <MoreHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
         </button>

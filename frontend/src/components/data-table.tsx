@@ -27,7 +27,7 @@ export interface DataTableProps<T> {
 
 /**
  * Backward-compatible wrapper around the shared DataTable.
- * All record tables use the same visual shell.
+ * All record tables use the same visual shell and pagination footer.
  */
 export function DataTable<T>({
   columns,
@@ -41,13 +41,10 @@ export function DataTable<T>({
   pageCount,
   onPageChange,
 }: DataTableProps<T>) {
-  const canPaginate =
-    page !== undefined &&
-    pageCount !== undefined &&
-    pageCount > 1 &&
-    onPageChange !== undefined
+  const hasPagination =
+    page !== undefined && pageCount !== undefined && onPageChange !== undefined
 
-  const totalItems = canPaginate
+  const totalItems = hasPagination
     ? (pageCount - 1) * PAGE_SIZE + (page === pageCount ? rows.length : PAGE_SIZE)
     : 0
 
@@ -65,14 +62,14 @@ export function DataTable<T>({
       isLoading={isLoading}
       error={error}
       emptyMessage={emptyMessage}
-      caption={caption ?? ''}
+      caption={caption}
       pagination={
-        canPaginate
+        hasPagination
           ? {
               totalItems,
               page,
               pageSize: PAGE_SIZE,
-              totalPages: pageCount,
+              totalPages: Math.max(1, pageCount),
               onPageChange,
               itemLabel: 'records',
             }

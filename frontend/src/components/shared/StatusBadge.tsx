@@ -1,27 +1,51 @@
 import { cn } from '@/lib/utils'
 import { formatEnumLabel } from '@/lib/format'
 
+const EMERALD = 'bg-emerald-50 text-emerald-600'
+const AMBER = 'bg-amber-50 text-amber-700'
+const RED = 'bg-red-50 text-red-600'
+const SKY = 'bg-sky-50 text-sky-600'
+const SLATE = 'bg-slate-100 text-slate-600'
+
 const TONES: Record<string, string> = {
-  active: 'bg-emerald-50 text-emerald-600',
-  succeeded: 'bg-emerald-50 text-emerald-600',
-  completed: 'bg-emerald-50 text-emerald-600',
-  processed: 'bg-emerald-50 text-emerald-600',
-  resolved: 'bg-emerald-50 text-emerald-600',
-  pending: 'bg-amber-50 text-amber-700',
-  'needs response': 'bg-amber-50 text-amber-700',
-  partially_reversed: 'bg-amber-50 text-amber-700',
-  failed: 'bg-red-50 text-red-600',
-  lost: 'bg-red-50 text-red-600',
-  rejected: 'bg-red-50 text-red-600',
-  reversed: 'bg-red-50 text-red-600',
-  open: 'bg-slate-100 text-slate-600',
-  test: 'bg-slate-100 text-slate-600',
-  approved: 'bg-sky-50 text-sky-600',
+  active: EMERALD,
+  succeeded: EMERALD,
+  completed: EMERALD,
+  processed: EMERALD,
+  resolved: EMERALD,
+  paid: EMERALD,
+  published: EMERALD,
+  present: EMERALD,
+  pending: AMBER,
+  'needs response': AMBER,
+  partially_reversed: AMBER,
+  partially_paid: AMBER,
+  on_leave: AMBER,
+  late: AMBER,
+  failed: RED,
+  lost: RED,
+  rejected: RED,
+  reversed: RED,
+  overdue: RED,
+  suspended: RED,
+  absent: RED,
+  open: SLATE,
+  test: SLATE,
+  draft: SLATE,
+  void: SLATE,
+  cancelled: SLATE,
+  archived: SLATE,
+  inactive: SLATE,
+  terminated: SLATE,
+  approved: SKY,
+  issued: SKY,
+  submitted: SKY,
+  locked: SKY,
 }
 
 function toneFor(status: string) {
   const key = status.trim().toLowerCase().replace(/\s+/g, ' ')
-  return TONES[key] ?? TONES[key.replace(/_/g, ' ')] ?? TONES.open
+  return TONES[key] ?? TONES[key.replace(/_/g, ' ')] ?? SLATE
 }
 
 export function StatusBadge({
