@@ -1,224 +1,243 @@
+import { Suspense, type ReactNode } from 'react'
 import { Navigate, Outlet, createBrowserRouter } from 'react-router-dom'
 
 import { AppLayout } from '@/components/layout/app-layout'
 import { AuthLayout } from '@/components/layout/auth-layout'
-import { AcademicsPage } from '@/features/academics/academics-page'
-import { AssessmentDetailPage } from '@/features/assessments/assessment-detail-page'
-import { AssessmentsPage } from '@/features/assessments/assessments-page'
-import { AttendancePage } from '@/features/attendance/attendance-page'
-import { AttendanceSessionPage } from '@/features/attendance/attendance-session-page'
-import { ForgotPasswordPage } from '@/features/auth/pages/forgot-password-page'
-import { LoginPage } from '@/features/auth/pages/login-page'
-import { MfaPage } from '@/features/auth/pages/mfa-page'
-import { ResetPasswordPage } from '@/features/auth/pages/reset-password-page'
+import { RouteErrorPage } from '@/components/layout/route-error-page'
+import { RouteFallback } from '@/components/layout/route-fallback'
 import { GuestOnly, RequireAuth } from '@/features/auth/route-guards'
-import { CommunicationsPage } from '@/features/communications/communications-page'
-import { EnrollmentPage } from '@/features/enrollment/enrollment-page'
-import { FinancePage } from '@/features/finance/finance-page'
-import { InvoiceDetailPage } from '@/features/finance/invoice-detail-page'
-import { PaymentDetailPage } from '@/features/finance/payment-detail-page'
-import { GuardianDetailPage } from '@/features/guardians/guardian-detail-page'
-import { GuardiansPage } from '@/features/guardians/guardians-page'
-import { LandingPage } from '@/features/landing/landing-page'
-import { DashboardPage } from '@/features/reports/dashboard-page'
-import { DocumentsPage } from '@/features/reports/documents-page'
-import { ReportsPage } from '@/features/reports/reports-page'
-import { ResultsPage } from '@/features/results/results-page'
-import { SettingsPage } from '@/features/settings/settings-page'
-import { StaffDetailPage } from '@/features/staff/staff-detail-page'
-import { StaffPage } from '@/features/staff/staff-page'
-import { StudentDetailPage } from '@/features/students/student-detail-page'
-import { StudentsPage } from '@/features/students/students-page'
-import { TimetablePage } from '@/features/timetable/timetable-page'
-import { NotFoundPage } from '@/routes/not-found'
+import {
+  LandingPage,
+  LoginPage,
+  ForgotPasswordPage,
+  ResetPasswordPage,
+  MfaPage,
+  DashboardPage,
+  StudentsPage,
+  StudentDetailPage,
+  GuardiansPage,
+  GuardianDetailPage,
+  StaffPage,
+  StaffDetailPage,
+  AcademicsPage,
+  EnrollmentPage,
+  TimetablePage,
+  AttendancePage,
+  AttendanceSessionPage,
+  AssessmentsPage,
+  AssessmentDetailPage,
+  ResultsPage,
+  FinancePage,
+  InvoiceDetailPage,
+  PaymentDetailPage,
+  CommunicationsPage,
+  DocumentsPage,
+  ReportsPage,
+  SettingsPage,
+  NotFoundPage,
+} from '@/app/lazy-pages'
+
+function page(element: ReactNode) {
+  return <Suspense fallback={<RouteFallback />}>{element}</Suspense>
+}
 
 export const router = createBrowserRouter([
   {
-    path: '/',
-    element: <LandingPage />,
-  },
-  {
-    path: '/auth/login',
     element: (
-      <GuestOnly>
-        <LoginPage />
-      </GuestOnly>
+      <Suspense fallback={<RouteFallback />}>
+        <Outlet />
+      </Suspense>
     ),
-    handle: { crumb: 'Sign in' },
-  },
-  {
-    path: '/auth',
-    element: <AuthLayout />,
+    errorElement: <RouteErrorPage />,
     children: [
-      { index: true, element: <Navigate to="/auth/login" replace /> },
       {
-        path: 'forgot-password',
-        element: (
+        path: '/',
+        element: page(<LandingPage />),
+      },
+      {
+        path: '/auth/login',
+        element: page(
           <GuestOnly>
-            <ForgotPasswordPage />
-          </GuestOnly>
+            <LoginPage />
+          </GuestOnly>,
         ),
-        handle: { crumb: 'Forgot password' },
+        handle: { crumb: 'Sign in' },
       },
       {
-        path: 'reset-password',
-        element: <ResetPasswordPage />,
-        handle: { crumb: 'Reset password' },
-      },
-      {
-        path: 'mfa',
-        element: <MfaPage />,
-        handle: { crumb: 'Verification' },
-      },
-    ],
-  },
-  {
-    element: <RequireAuth />,
-    children: [
-      {
-        path: '/app',
-        element: <AppLayout />,
+        path: '/auth',
+        element: <AuthLayout />,
         children: [
-          { index: true, element: <Navigate to="/app/dashboard" replace /> },
+          { index: true, element: <Navigate to="/auth/login" replace /> },
           {
-            path: 'dashboard',
-            element: <DashboardPage />,
-            handle: { crumb: 'Dashboard' },
+            path: 'forgot-password',
+            element: page(
+              <GuestOnly>
+                <ForgotPasswordPage />
+              </GuestOnly>,
+            ),
+            handle: { crumb: 'Forgot password' },
           },
           {
-            path: 'students',
-            element: <Outlet />,
-            handle: { crumb: 'Students' },
-            children: [
-              { index: true, element: <StudentsPage /> },
-              {
-                path: ':studentId',
-                element: <StudentDetailPage />,
-                handle: { crumb: 'Student details' },
-              },
-            ],
+            path: 'reset-password',
+            element: page(<ResetPasswordPage />),
+            handle: { crumb: 'Reset password' },
           },
           {
-            path: 'guardians',
-            element: <Outlet />,
-            handle: { crumb: 'Guardians' },
-            children: [
-              { index: true, element: <GuardiansPage /> },
-              {
-                path: ':guardianId',
-                element: <GuardianDetailPage />,
-                handle: { crumb: 'Guardian details' },
-              },
-            ],
-          },
-          {
-            path: 'staff',
-            element: <Outlet />,
-            handle: { crumb: 'Staff' },
-            children: [
-              { index: true, element: <StaffPage /> },
-              {
-                path: ':staffId',
-                element: <StaffDetailPage />,
-                handle: { crumb: 'Staff details' },
-              },
-            ],
-          },
-          {
-            path: 'academics',
-            element: <AcademicsPage />,
-            handle: { crumb: 'Academics' },
-          },
-          {
-            path: 'enrollment',
-            element: <EnrollmentPage />,
-            handle: { crumb: 'Enrollment' },
-          },
-          {
-            path: 'timetable',
-            element: <TimetablePage />,
-            handle: { crumb: 'Timetable' },
-          },
-          {
-            path: 'attendance',
-            element: <Outlet />,
-            handle: { crumb: 'Attendance' },
-            children: [
-              { index: true, element: <AttendancePage /> },
-              {
-                path: ':sessionId',
-                element: <AttendanceSessionPage />,
-                handle: { crumb: 'Attendance session' },
-              },
-            ],
-          },
-          {
-            path: 'assessments',
-            element: <Outlet />,
-            handle: { crumb: 'Assessments' },
-            children: [
-              { index: true, element: <AssessmentsPage /> },
-              {
-                path: ':assessmentId',
-                element: <AssessmentDetailPage />,
-                handle: { crumb: 'Assessment details' },
-              },
-            ],
-          },
-          {
-            path: 'results',
-            element: <ResultsPage />,
-            handle: { crumb: 'Results' },
-          },
-          {
-            path: 'finance',
-            element: <Outlet />,
-            handle: { crumb: 'Finance' },
-            children: [
-              { index: true, element: <FinancePage /> },
-              {
-                path: 'invoices/:invoiceId',
-                element: <InvoiceDetailPage />,
-                handle: { crumb: 'Invoice details' },
-              },
-              {
-                path: 'payments/:paymentId',
-                element: <PaymentDetailPage />,
-                handle: { crumb: 'Payment details' },
-              },
-            ],
-          },
-          {
-            path: 'communications',
-            element: <CommunicationsPage />,
-            handle: { crumb: 'Communications' },
-          },
-          {
-            path: 'documents',
-            element: <DocumentsPage />,
-            handle: { crumb: 'Documents' },
-          },
-          {
-            path: 'reports',
-            element: <ReportsPage />,
-            handle: { crumb: 'Reports' },
-          },
-          {
-            path: 'settings',
-            element: <SettingsPage />,
-            handle: { crumb: 'Settings' },
-          },
-          {
-            path: '*',
-            element: <NotFoundPage />,
-            handle: { crumb: 'Not found' },
+            path: 'mfa',
+            element: page(<MfaPage />),
+            handle: { crumb: 'Verification' },
           },
         ],
       },
+      {
+        element: <RequireAuth />,
+        children: [
+          {
+            path: '/app',
+            element: <AppLayout />,
+            children: [
+              { index: true, element: <Navigate to="/app/dashboard" replace /> },
+              {
+                path: 'dashboard',
+                element: page(<DashboardPage />),
+                handle: { crumb: 'Dashboard' },
+              },
+              {
+                path: 'students',
+                element: <Outlet />,
+                handle: { crumb: 'Students' },
+                children: [
+                  { index: true, element: page(<StudentsPage />) },
+                  {
+                    path: ':studentId',
+                    element: page(<StudentDetailPage />),
+                    handle: { crumb: 'Student details' },
+                  },
+                ],
+              },
+              {
+                path: 'guardians',
+                element: <Outlet />,
+                handle: { crumb: 'Guardians' },
+                children: [
+                  { index: true, element: page(<GuardiansPage />) },
+                  {
+                    path: ':guardianId',
+                    element: page(<GuardianDetailPage />),
+                    handle: { crumb: 'Guardian details' },
+                  },
+                ],
+              },
+              {
+                path: 'staff',
+                element: <Outlet />,
+                handle: { crumb: 'Staff' },
+                children: [
+                  { index: true, element: page(<StaffPage />) },
+                  {
+                    path: ':staffId',
+                    element: page(<StaffDetailPage />),
+                    handle: { crumb: 'Staff details' },
+                  },
+                ],
+              },
+              {
+                path: 'academics',
+                element: page(<AcademicsPage />),
+                handle: { crumb: 'Academics' },
+              },
+              {
+                path: 'enrollment',
+                element: page(<EnrollmentPage />),
+                handle: { crumb: 'Enrollment' },
+              },
+              {
+                path: 'timetable',
+                element: page(<TimetablePage />),
+                handle: { crumb: 'Timetable' },
+              },
+              {
+                path: 'attendance',
+                element: <Outlet />,
+                handle: { crumb: 'Attendance' },
+                children: [
+                  { index: true, element: page(<AttendancePage />) },
+                  {
+                    path: ':sessionId',
+                    element: page(<AttendanceSessionPage />),
+                    handle: { crumb: 'Attendance session' },
+                  },
+                ],
+              },
+              {
+                path: 'assessments',
+                element: <Outlet />,
+                handle: { crumb: 'Assessments' },
+                children: [
+                  { index: true, element: page(<AssessmentsPage />) },
+                  {
+                    path: ':assessmentId',
+                    element: page(<AssessmentDetailPage />),
+                    handle: { crumb: 'Assessment details' },
+                  },
+                ],
+              },
+              {
+                path: 'results',
+                element: page(<ResultsPage />),
+                handle: { crumb: 'Results' },
+              },
+              {
+                path: 'finance',
+                element: <Outlet />,
+                handle: { crumb: 'Finance' },
+                children: [
+                  { index: true, element: page(<FinancePage />) },
+                  {
+                    path: 'invoices/:invoiceId',
+                    element: page(<InvoiceDetailPage />),
+                    handle: { crumb: 'Invoice details' },
+                  },
+                  {
+                    path: 'payments/:paymentId',
+                    element: page(<PaymentDetailPage />),
+                    handle: { crumb: 'Payment details' },
+                  },
+                ],
+              },
+              {
+                path: 'communications',
+                element: page(<CommunicationsPage />),
+                handle: { crumb: 'Communications' },
+              },
+              {
+                path: 'documents',
+                element: page(<DocumentsPage />),
+                handle: { crumb: 'Documents' },
+              },
+              {
+                path: 'reports',
+                element: page(<ReportsPage />),
+                handle: { crumb: 'Reports' },
+              },
+              {
+                path: 'settings',
+                element: page(<SettingsPage />),
+                handle: { crumb: 'Settings' },
+              },
+              {
+                path: '*',
+                element: page(<NotFoundPage />),
+                handle: { crumb: 'Not found' },
+              },
+            ],
+          },
+        ],
+      },
+      {
+        path: '*',
+        element: <Navigate to="/" replace />,
+      },
     ],
-  },
-  {
-    path: '*',
-    element: <Navigate to="/" replace />,
   },
 ])

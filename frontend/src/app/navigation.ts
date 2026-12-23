@@ -126,6 +126,9 @@ export const navSections: NavSection[] = [
         label: 'Reports',
         icon: BarChart3,
         permissions: [
+          'students.read',
+          'attendance.read',
+          'staff.manage',
           'reports.academic.read',
           'reports.financial.read',
           'reports.export',

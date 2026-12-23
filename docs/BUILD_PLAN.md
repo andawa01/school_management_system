@@ -961,16 +961,16 @@ Frontend development is integrated with backend phases. Each workflow should be 
 
 **Branch:** `feature/frontend-polish`
 
-- [ ] Empty states.
-- [ ] Loading states.
-- [ ] Error states.
-- [ ] Responsive mobile and tablet layouts.
-- [ ] Accessibility review.
-- [ ] Keyboard navigation.
-- [ ] Form validation review.
-- [ ] Permission-based navigation review.
-- [ ] Bundle-size review.
-- [ ] Lazy-loaded routes.
+- [x] Empty states.
+- [x] Loading states.
+- [x] Error states.
+- [x] Responsive mobile and tablet layouts.
+- [x] Accessibility review.
+- [x] Keyboard navigation.
+- [x] Form validation review.
+- [x] Permission-based navigation review.
+- [x] Bundle-size review.
+- [x] Lazy-loaded routes.
 - [ ] End-to-end workflow verification.
 
 ---
@@ -1032,8 +1032,8 @@ Update this table as implementation progresses.
 | F6 | Assessments and results | feature/frontend-assessments | #32 | ☑ |
 | F7 | Finance | feature/frontend-finance | — | ☑ |
 | F8 | Communications | feature/frontend-communications | — | ☑ |
-| F9 | Reports and dashboards | feature/frontend-reports | — | ◐ |
-| F10 | Polish and release | | | ☐ |
+| F9 | Reports and dashboards | feature/frontend-reports | #35 | ☑ |
+| F10 | Polish and release | feature/frontend-polish | — | ◐ |
 
 ---
 
