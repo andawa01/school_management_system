@@ -1,5 +1,8 @@
+import { Suspense } from 'react'
 import { School } from 'lucide-react'
 import { Outlet } from 'react-router-dom'
+
+import { RouteFallback } from '@/components/layout/route-fallback'
 
 export function AuthLayout() {
   return (
@@ -11,7 +14,9 @@ export function AuthLayout() {
           </span>
           School Management System
         </div>
-        <Outlet />
+        <Suspense fallback={<RouteFallback />}>
+          <Outlet />
+        </Suspense>
       </div>
     </div>
   )

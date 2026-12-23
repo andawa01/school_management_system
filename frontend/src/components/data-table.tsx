@@ -106,7 +106,10 @@ export function DataTable<T>({
         </Table>
       </div>
       {canPaginate ? (
-        <div className="flex items-center justify-between gap-4 text-sm text-muted-foreground">
+        <nav
+          aria-label="Pagination"
+          className="flex items-center justify-between gap-4 text-sm text-muted-foreground"
+        >
           <span>
             Page {page} of {pageCount}
           </span>
@@ -128,7 +131,7 @@ export function DataTable<T>({
               Next
             </Button>
           </div>
-        </div>
+        </nav>
       ) : null}
     </div>
   )
