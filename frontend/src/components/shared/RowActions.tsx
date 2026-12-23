@@ -3,7 +3,7 @@ import { Eye, MoreHorizontal, Pencil } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 const buttonClass =
-  'inline-flex h-7 w-7 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-600 transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40'
+  'inline-flex h-7 w-7 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-600 transition-colors hover:border-brand-blue/40 hover:bg-brand-blue/5 hover:text-brand-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue/40'
 
 export interface RowActionsProps {
   onView?: () => void

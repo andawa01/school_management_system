@@ -4,7 +4,7 @@ import { formatEnumLabel } from '@/lib/format'
 const EMERALD = 'bg-emerald-50 text-emerald-600'
 const AMBER = 'bg-amber-50 text-amber-700'
 const RED = 'bg-red-50 text-red-600'
-const SKY = 'bg-sky-50 text-sky-600'
+const SKY = 'bg-brand-blue/10 text-brand-blue'
 const SLATE = 'bg-slate-100 text-slate-600'
 
 const TONES: Record<string, string> = {

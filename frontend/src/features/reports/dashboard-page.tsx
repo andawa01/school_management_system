@@ -60,25 +60,25 @@ const feeData = [
 const recentActivity = [
   {
     icon: UserPlus,
-    tone: 'bg-rose-50 text-rose-600',
+    tone: 'bg-brand-blue/10 text-brand-blue',
     text: 'New student admission – Mary Wanjiku',
     time: '2h ago',
   },
   {
     icon: CreditCard,
-    tone: 'bg-emerald-50 text-emerald-600',
+    tone: 'bg-brand-navy/10 text-brand-navy',
     text: 'Fee payment received – KES 25,000',
     time: '3h ago',
   },
   {
     icon: CheckCircle2,
-    tone: 'bg-blue-50 text-blue-600',
+    tone: 'bg-brand-gold/15 text-[#8a6d1f]',
     text: 'Attendance updated – Form 1A',
     time: '4h ago',
   },
   {
     icon: Megaphone,
-    tone: 'bg-violet-50 text-violet-600',
+    tone: 'bg-brand-cream text-brand-navy',
     text: 'New exam result published',
     time: '5h ago',
   },
@@ -153,7 +153,7 @@ function FeeBarLabel(props: {
         width={54}
         height={22}
         rx={11}
-        fill="#065F46"
+        fill="#0C2340"
         opacity={index === undefined ? 1 : 0.96}
       />
       <text
@@ -210,9 +210,9 @@ export function DashboardPage() {
 
       {/* KPI cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="relative overflow-hidden rounded-2xl border border-slate-200/60 bg-blue-50/70 p-5">
+        <div className="relative overflow-hidden rounded-2xl border border-slate-200/60 bg-brand-blue/5 p-5">
           <div className="flex items-start justify-between gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white shadow-sm">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-blue text-white shadow-sm">
               <Users className="h-5 w-5" aria-hidden="true" />
             </div>
             <span className="text-xs font-medium text-emerald-600">↑ 5%</span>
@@ -221,9 +221,9 @@ export function DashboardPage() {
           <p className="mt-0.5 text-sm text-slate-500">Total Students</p>
         </div>
 
-        <div className="relative overflow-hidden rounded-2xl border border-slate-200/60 bg-emerald-50/70 p-5">
+        <div className="relative overflow-hidden rounded-2xl border border-slate-200/60 bg-brand-cream p-5">
           <div className="flex items-start justify-between gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-sm">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-navy text-brand-cream shadow-sm">
               <UserCheck className="h-5 w-5" aria-hidden="true" />
             </div>
             <span className="text-xs font-medium text-emerald-600">↑ 2%</span>
@@ -232,9 +232,9 @@ export function DashboardPage() {
           <p className="mt-0.5 text-sm text-slate-500">Staff Members</p>
         </div>
 
-        <div className="relative overflow-hidden rounded-2xl border border-slate-200/60 bg-indigo-50/70 p-5">
+        <div className="relative overflow-hidden rounded-2xl border border-slate-200/60 bg-brand-navy/5 p-5">
           <div className="flex items-start justify-between gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-sm">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-navy text-white shadow-sm">
               <CalendarCheck className="h-5 w-5" aria-hidden="true" />
             </div>
             <span className="text-xs font-medium text-emerald-600">↑ 0.4%</span>
@@ -243,9 +243,9 @@ export function DashboardPage() {
           <p className="mt-0.5 text-sm text-slate-500">Attendance Today</p>
         </div>
 
-        <div className="relative overflow-hidden rounded-2xl border border-slate-200/60 bg-lime-50/70 p-5">
+        <div className="relative overflow-hidden rounded-2xl border border-slate-200/60 bg-brand-gold/10 p-5">
           <div className="flex items-start justify-between gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-green-600 text-white shadow-sm">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-gold text-brand-navy shadow-sm">
               <Wallet className="h-5 w-5" aria-hidden="true" />
             </div>
             <span className="text-xs font-medium text-emerald-600">↑ 6%</span>
@@ -264,7 +264,7 @@ export function DashboardPage() {
             <div className="flex flex-wrap items-center gap-4">
               <div className="flex items-center gap-4 text-xs text-slate-500">
                 <span className="flex items-center gap-1.5">
-                  <span className="h-2 w-2 rounded-full bg-blue-600" />
+                  <span className="h-2 w-2 rounded-full bg-brand-blue" />
                   Enrollment
                 </span>
                 <span className="flex items-center gap-1.5">
@@ -286,8 +286,8 @@ export function DashboardPage() {
               <AreaChart data={overviewData} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
                 <defs>
                   <linearGradient id="enrollmentFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#2563EB" stopOpacity={0.18} />
-                    <stop offset="100%" stopColor="#2563EB" stopOpacity={0} />
+                    <stop offset="0%" stopColor="#1665D8" stopOpacity={0.18} />
+                    <stop offset="100%" stopColor="#1665D8" stopOpacity={0} />
                   </linearGradient>
                   <linearGradient id="attendanceFill" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="0%" stopColor="#10B981" stopOpacity={0.18} />
@@ -315,7 +315,7 @@ export function DashboardPage() {
                   type="monotone"
                   dataKey="enrollment"
                   name="Enrollment"
-                  stroke="#2563EB"
+                  stroke="#1665D8"
                   strokeWidth={2.5}
                   fill="url(#enrollmentFill)"
                   activeDot={{ r: 4, strokeWidth: 2, stroke: '#fff' }}
@@ -371,7 +371,7 @@ export function DashboardPage() {
                     tickFormatter={(value: number) => `${value}M`}
                   />
                   <Tooltip content={<FeeTooltip />} cursor={{ fill: '#F8FAFC' }} />
-                  <Bar dataKey="amount" fill="#10B981" radius={[6, 6, 0, 0]} name="Amount">
+                  <Bar dataKey="amount" fill="#D4AF37" radius={[6, 6, 0, 0]} name="Amount">
                     <LabelList dataKey="amount" content={<FeeBarLabel />} />
                   </Bar>
                 </BarChart>
@@ -395,7 +395,7 @@ export function DashboardPage() {
             >
               <path
                 d="M0,64 C90,90 150,30 230,44 C300,56 350,30 400,18 L400,80 L0,80 Z"
-                fill="#F97316"
+                fill="#D4AF37"
                 opacity="0.92"
               />
             </svg>
@@ -419,7 +419,7 @@ export function DashboardPage() {
             <h2 className="text-base font-semibold text-slate-900">Recent Activity</h2>
             <Link
               to="/app/communications"
-              className="text-xs font-medium text-blue-600 hover:underline"
+              className="text-xs font-medium text-brand-blue hover:underline"
             >
               View all →
             </Link>
@@ -453,7 +453,7 @@ export function DashboardPage() {
             <h2 className="text-base font-semibold text-slate-900">Upcoming Events</h2>
             <Link
               to="/app/communications"
-              className="text-xs font-medium text-blue-600 hover:underline"
+              className="text-xs font-medium text-brand-blue hover:underline"
             >
               View all →
             </Link>
@@ -464,7 +464,7 @@ export function DashboardPage() {
                 key={`${event.day}-${event.month}`}
                 className="-mx-2 flex items-center gap-3 rounded-xl px-2 py-2.5 transition-colors hover:bg-slate-50/80"
               >
-                <span className="flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-xl bg-blue-50 text-blue-700">
+                <span className="flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-xl bg-brand-blue/10 text-brand-blue">
                   <span className="text-sm font-bold leading-none">{event.day}</span>
                   <span className="mt-0.5 text-[10px] font-medium uppercase leading-none">
                     {event.month}

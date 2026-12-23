@@ -62,14 +62,14 @@ export interface SharedDataTableProps<T> {
 
 const ACCENTS = {
   blue: {
-    activeBg: 'border-blue-600 bg-blue-600 text-white shadow-sm',
-    focus: 'focus:border-blue-400 focus:ring-blue-500/20',
-    hover: 'hover:border-blue-300 hover:text-blue-600',
+    activeBg: 'border-brand-blue bg-brand-blue text-white shadow-sm',
+    focus: 'focus:border-brand-blue focus:ring-brand-blue/20',
+    hover: 'hover:border-brand-blue/40 hover:text-brand-blue',
   },
   emerald: {
-    activeBg: 'border-emerald-700 bg-emerald-700 text-white shadow-sm',
-    focus: 'focus:border-emerald-500 focus:ring-emerald-500/20',
-    hover: 'hover:border-emerald-300 hover:text-emerald-700',
+    activeBg: 'border-brand-navy bg-brand-navy text-brand-cream shadow-sm',
+    focus: 'focus:border-brand-blue focus:ring-brand-blue/20',
+    hover: 'hover:border-brand-blue/40 hover:text-brand-blue',
   },
 } as const
 
@@ -218,7 +218,7 @@ export function DataTable<T>({
                 <button
                   type="button"
                   onClick={primaryAction.onClick}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 text-sm font-medium text-white shadow-sm transition-colors hover:bg-blue-700"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-brand-blue px-3.5 text-sm font-medium text-white shadow-sm transition-colors hover:bg-brand-navy"
                 >
                   <ActionIcon className="h-4 w-4" aria-hidden="true" />
                   {primaryAction.label}
@@ -352,9 +352,7 @@ export function DataTable<T>({
                       iconButtonClass,
                       item === pagination.page
                         ? accent.activeBg
-                        : accentColor === 'blue'
-                          ? 'hover:border-blue-300 hover:text-blue-600'
-                          : 'hover:border-emerald-300 hover:text-emerald-700',
+                        : accent.hover,
                     )}
                   >
                     {item}

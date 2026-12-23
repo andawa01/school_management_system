@@ -106,7 +106,7 @@ export function StudentsPage() {
       render: (student) => (
         <Link
           to={`/app/students/${student.id}`}
-          className="font-medium text-blue-600 underline-offset-4 hover:underline"
+          className="font-medium text-brand-blue underline-offset-4 hover:underline"
         >
           {personName(student.person)}
         </Link>

@@ -67,7 +67,7 @@ export function PaymentsTab() {
       render: (payment) => (
         <Link
           to={`/app/finance/payments/${payment.id}`}
-          className="font-medium text-blue-600 underline-offset-4 hover:underline"
+          className="font-medium text-brand-blue underline-offset-4 hover:underline"
         >
           {payment.payment_reference}
         </Link>

@@ -67,7 +67,7 @@ export function RefundsTab() {
         return payment ? (
           <Link
             to={`/app/finance/payments/${payment.id}`}
-            className="font-medium text-blue-600 underline-offset-4 hover:underline"
+            className="font-medium text-brand-blue underline-offset-4 hover:underline"
           >
             {payment.payment_reference}
           </Link>
@@ -143,7 +143,7 @@ export function RefundsTab() {
               <button
                 type="button"
                 onClick={() => setProcessing(refund)}
-                className="h-7 rounded-md bg-blue-600 px-2.5 text-xs font-medium text-white transition-colors hover:bg-blue-700"
+                className="h-7 rounded-md bg-brand-blue px-2.5 text-xs font-medium text-white transition-colors hover:bg-brand-navy"
               >
                 Process
               </button>
