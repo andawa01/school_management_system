@@ -1,29 +1,22 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Pencil, Plus } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Plus } from 'lucide-react'
+import { Link, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 
 import { api, getErrorMessage } from '@/api/client'
 import { PAGE_SIZE, pageCountOf, totalFromResponse } from '@/api/pagination'
 import type { components } from '@/api/schema'
 import { ConfirmDialog } from '@/components/confirm-dialog'
-import { DataTable, type DataTableColumn } from '@/components/data-table'
 import { PageHeader } from '@/components/page-header'
-import { Button } from '@/components/ui/button'
 import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
-import { Select } from '@/components/ui/select'
+  DataTable,
+  type SharedDataTableColumn,
+} from '@/components/shared/DataTable'
+import { RowActions } from '@/components/shared/RowActions'
+import { StatusBadge } from '@/components/shared/StatusBadge'
 import { useAuth } from '@/features/auth/use-auth'
 import { personName } from '@/features/people/person-form'
-import { RecordStatusBadge } from '@/features/people/record-status-badge'
 import { formatDate } from '@/lib/format'
 
 import { StudentFormDialog } from './student-form-dialog'
@@ -38,6 +31,7 @@ const STATUS_OPTIONS = [
 ]
 
 export function StudentsPage() {
+  const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { user } = useAuth()
   const canCreate = user?.permissions.includes('students.create') ?? false
@@ -98,21 +92,21 @@ export function StudentsPage() {
 
   const hasFilters = search !== '' || status !== ''
 
-  const columns: DataTableColumn<Student>[] = [
+  const columns: SharedDataTableColumn<Student>[] = [
     {
       key: 'admission_number',
       header: 'Admission no.',
-      cell: (student) => (
-        <span className="font-medium">{student.admission_number}</span>
+      render: (student) => (
+        <span className="font-medium text-slate-900">{student.admission_number}</span>
       ),
     },
     {
       key: 'name',
       header: 'Name',
-      cell: (student) => (
+      render: (student) => (
         <Link
           to={`/app/students/${student.id}`}
-          className="font-medium text-primary hover:underline"
+          className="font-medium text-blue-600 underline-offset-4 hover:underline"
         >
           {personName(student.person)}
         </Link>
@@ -121,46 +115,42 @@ export function StudentsPage() {
     {
       key: 'admission_date',
       header: 'Admitted',
-      cell: (student) => formatDate(student.admission_date),
+      render: (student) => formatDate(student.admission_date),
     },
     {
       key: 'status',
       header: 'Status',
-      cell: (student) => <RecordStatusBadge status={student.status} />,
+      render: (student) => (
+        <StatusBadge
+          status={student.status}
+          label={student.status.charAt(0) + student.status.slice(1).toLowerCase()}
+        />
+      ),
     },
     {
       key: 'actions',
       header: <span className="sr-only">Actions</span>,
-      className: 'text-right',
-      cell: (student) => (
-        <div className="flex flex-wrap justify-end gap-1">
-          <Button variant="outline" size="sm" asChild>
-            <Link to={`/app/students/${student.id}`}>View</Link>
-          </Button>
-          {canUpdate ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              aria-label={`Edit ${personName(student.person)}`}
-              onClick={() => setDialog({ mode: 'edit', student })}
-            >
-              <Pencil aria-hidden="true" />
-            </Button>
-          ) : null}
+      align: 'right',
+      render: (student) => (
+        <div className="flex items-center justify-end gap-1.5">
           {canArchive && student.status !== 'ARCHIVED' ? (
-            <Button
+            <button
               type="button"
-              variant="outline"
-              size="sm"
               onClick={() => {
                 setArchiveError(null)
                 setArchiveTarget(student)
               }}
+              className="h-7 rounded-md border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50"
             >
               Archive
-            </Button>
+            </button>
           ) : null}
+          <RowActions
+            onView={() => navigate(`/app/students/${student.id}`)}
+            onEdit={canUpdate ? () => setDialog({ mode: 'edit', student }) : undefined}
+            viewLabel={`View ${personName(student.person)}`}
+            editLabel={`Edit ${personName(student.person)}`}
+          />
         </div>
       ),
     },
@@ -173,91 +163,65 @@ export function StudentsPage() {
         description="Student records, admissions and profiles."
       />
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Student records</CardTitle>
-          <CardDescription>
-            Search by name or admission number, and filter by status.
-          </CardDescription>
-          {canCreate ? (
-            <CardAction>
-              <Button
-                type="button"
-                size="sm"
-                onClick={() => setDialog({ mode: 'create' })}
-              >
-                <Plus aria-hidden="true" />
-                New student
-              </Button>
-            </CardAction>
-          ) : null}
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <form
-              className="flex flex-1 gap-2"
-              onSubmit={(event) => {
-                event.preventDefault()
-                setSearch(searchInput.trim())
-                setPage(1)
-              }}
-            >
-              <Input
-                aria-label="Search students"
-                placeholder="Search by name or admission number"
-                value={searchInput}
-                onChange={(event) => setSearchInput(event.target.value)}
-              />
-              <Button type="submit" variant="outline">
-                Search
-              </Button>
-            </form>
-            <Select
-              aria-label="Filter by status"
-              className="sm:w-48"
-              value={status}
-              onChange={(event) => {
-                setStatus(event.target.value)
-                setPage(1)
-              }}
-            >
-              {STATUS_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </Select>
-            {hasFilters ? (
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={() => {
+      <DataTable
+        columns={columns}
+        data={students}
+        getRowId={(student) => student.id}
+        isLoading={studentsQuery.isLoading}
+        error={studentsQuery.error ? getErrorMessage(studentsQuery.error) : null}
+        searchPlaceholder="Search by name or admission number"
+        searchValue={searchInput}
+        onSearchChange={setSearchInput}
+        onSearchSubmit={(value) => {
+          setSearch(value)
+          setPage(1)
+        }}
+        filters={[
+          {
+            key: 'status',
+            label: 'All statuses',
+            options: STATUS_OPTIONS.filter((option) => option.value !== ''),
+            value: status,
+            onChange: (value) => {
+              setStatus(value)
+              setPage(1)
+            },
+          },
+        ]}
+        extraFilterButton={
+          hasFilters
+            ? {
+                label: 'Clear filters',
+                onClick: () => {
                   setSearchInput('')
                   setSearch('')
                   setStatus('')
                   setPage(1)
-                }}
-              >
-                Clear filters
-              </Button>
-            ) : null}
-          </div>
-
-          <DataTable
-            columns={columns}
-            rows={students}
-            getRowId={(student) => student.id}
-            isLoading={studentsQuery.isLoading}
-            error={studentsQuery.error ? getErrorMessage(studentsQuery.error) : null}
-            emptyMessage={
-              hasFilters ? 'No students match these filters.' : 'No students yet.'
-            }
-            page={page}
-            pageCount={pageCount}
-            onPageChange={setPage}
-          />
-        </CardContent>
-      </Card>
+                },
+              }
+            : undefined
+        }
+        primaryAction={
+          canCreate
+            ? {
+                label: 'New student',
+                icon: Plus,
+                onClick: () => setDialog({ mode: 'create' }),
+              }
+            : undefined
+        }
+        pagination={{
+          totalItems: total,
+          page,
+          pageSize: PAGE_SIZE,
+          totalPages: pageCount,
+          onPageChange: setPage,
+          itemLabel: 'students',
+        }}
+        emptyMessage={
+          hasFilters ? 'No students match these filters.' : 'No students yet.'
+        }
+      />
 
       {dialog ? (
         <StudentFormDialog

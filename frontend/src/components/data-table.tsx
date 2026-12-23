@@ -1,23 +1,15 @@
 import type { ReactNode } from 'react'
 
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { Button } from '@/components/ui/button'
-import { Skeleton } from '@/components/ui/skeleton'
-import {
-  Table,
-  TableBody,
-  TableCaption,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
+import { PAGE_SIZE } from '@/api/pagination'
+import { DataTable as SharedDataTable } from '@/components/shared/DataTable'
 
 export interface DataTableColumn<T> {
   key: string
   header: ReactNode
   cell: (row: T) => ReactNode
   className?: string
+  align?: 'left' | 'right' | 'center'
+  sortable?: boolean
 }
 
 export interface DataTableProps<T> {
@@ -33,6 +25,10 @@ export interface DataTableProps<T> {
   onPageChange?: (page: number) => void
 }
 
+/**
+ * Backward-compatible wrapper around the shared DataTable.
+ * All record tables use the same visual shell.
+ */
 export function DataTable<T>({
   columns,
   rows,
@@ -51,88 +47,37 @@ export function DataTable<T>({
     pageCount > 1 &&
     onPageChange !== undefined
 
+  const totalItems = canPaginate
+    ? (pageCount - 1) * PAGE_SIZE + (page === pageCount ? rows.length : PAGE_SIZE)
+    : 0
+
   return (
-    <div className="space-y-3">
-      {error ? (
-        <Alert variant="destructive">
-          <AlertTitle>Could not load data</AlertTitle>
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      ) : null}
-      <div className="rounded-lg border bg-card">
-        <Table>
-          {caption ? <TableCaption>{caption}</TableCaption> : null}
-          <TableHeader>
-            <TableRow>
-              {columns.map((column) => (
-                <TableHead key={column.key} className={column.className}>
-                  {column.header}
-                </TableHead>
-              ))}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {isLoading ? (
-              Array.from({ length: 5 }, (_, rowIndex) => (
-                <TableRow key={`skeleton-${rowIndex}`}>
-                  {columns.map((column) => (
-                    <TableCell key={column.key}>
-                      <Skeleton className="h-4 w-full max-w-40" />
-                    </TableCell>
-                  ))}
-                </TableRow>
-              ))
-            ) : rows.length === 0 ? (
-              <TableRow>
-                <TableCell
-                  colSpan={columns.length}
-                  className="h-24 text-center text-muted-foreground"
-                >
-                  {emptyMessage}
-                </TableCell>
-              </TableRow>
-            ) : (
-              rows.map((row) => (
-                <TableRow key={getRowId(row)}>
-                  {columns.map((column) => (
-                    <TableCell key={column.key} className={column.className}>
-                      {column.cell(row)}
-                    </TableCell>
-                  ))}
-                </TableRow>
-              ))
-            )}
-          </TableBody>
-        </Table>
-      </div>
-      {canPaginate ? (
-        <nav
-          aria-label="Pagination"
-          className="flex items-center justify-between gap-4 text-sm text-muted-foreground"
-        >
-          <span>
-            Page {page} of {pageCount}
-          </span>
-          <div className="flex gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => onPageChange(page - 1)}
-              disabled={page <= 1}
-            >
-              Previous
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => onPageChange(page + 1)}
-              disabled={page >= pageCount}
-            >
-              Next
-            </Button>
-          </div>
-        </nav>
-      ) : null}
-    </div>
+    <SharedDataTable
+      columns={columns.map((column) => ({
+        key: column.key,
+        header: column.header,
+        render: column.cell,
+        className: column.className,
+        align: column.align,
+      }))}
+      data={rows}
+      getRowId={getRowId}
+      isLoading={isLoading}
+      error={error}
+      emptyMessage={emptyMessage}
+      caption={caption ?? ''}
+      pagination={
+        canPaginate
+          ? {
+              totalItems,
+              page,
+              pageSize: PAGE_SIZE,
+              totalPages: pageCount,
+              onPageChange,
+              itemLabel: 'records',
+            }
+          : undefined
+      }
+    />
   )
 }
