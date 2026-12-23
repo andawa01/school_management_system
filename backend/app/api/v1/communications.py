@@ -3,11 +3,12 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Request, status
+from fastapi import APIRouter, Depends, Query, Request, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import AuthContext, require_permission
 from app.core.database import get_db
+from app.core.pagination import Page, set_total_header
 from app.models.communications import Announcement
 from app.schemas.communications import (
     AcademicEventCreate,
@@ -175,18 +176,23 @@ async def read_notification(
 async def list_outbox_events(
     context: ManageNotifications,
     db: Annotated[AsyncSession, Depends(get_db)],
+    response: Response,
+    page: Page,
     status_filter: Annotated[OutboxStatus | None, Query(alias="status")] = None,
-    limit: Annotated[int, Query(ge=1, le=100)] = 50,
-    offset: Annotated[int, Query(ge=0)] = 0,
+    search: Annotated[str | None, Query()] = None,
 ) -> list[OutboxEventResponse]:
-    """Show notification outbox status for authorized administrators."""
+    """Show notification outbox status for authorized administrators.
 
-    rows = await notifications_service.list_outbox_events(
+    Search the event type or idempotency key.
+    """
+
+    rows, total = await notifications_service.list_outbox_events(
         db,
         status_filter=status_filter,
-        limit=limit,
-        offset=offset,
+        search=search,
+        page=page,
     )
+    set_total_header(response, total)
     return [OutboxEventResponse.model_validate(row) for row in rows]
 
 
@@ -210,17 +216,25 @@ async def read_outbox_event(
 async def list_announcements(
     context: ReadAnnouncements,
     db: Annotated[AsyncSession, Depends(get_db)],
+    response: Response,
+    page: Page,
     status_filter: Annotated[
         AnnouncementStatus | None,
         Query(alias="status"),
     ] = None,
+    search: Annotated[str | None, Query()] = None,
 ) -> list[AnnouncementResponse]:
-    rows = await announcements_service.list_announcements(
+    """List announcements. Search the title or message."""
+
+    rows, total = await announcements_service.list_announcements(
         db,
         roles=context.roles,
         can_manage="announcements.manage" in context.permissions,
         status_filter=status_filter,
+        search=search,
+        page=page,
     )
+    set_total_header(response, total)
     return [_announcement_out(row) for row in rows]
 
 
@@ -400,19 +414,27 @@ async def archive_announcement(
 async def list_academic_events(
     context: ReadAcademicEvents,
     db: Annotated[AsyncSession, Depends(get_db)],
+    response: Response,
+    page: Page,
     academic_term_id: Annotated[UUID | None, Query()] = None,
     status_filter: Annotated[
         AcademicEventStatus | None,
         Query(alias="status"),
     ] = None,
+    search: Annotated[str | None, Query()] = None,
 ) -> list[AcademicEventResponse]:
-    rows = await academic_events_service.list_events(
+    """List academic events. Search the title, description or location."""
+
+    rows, total = await academic_events_service.list_events(
         db,
         roles=context.roles,
         can_manage="academic_events.manage" in context.permissions,
         academic_term_id=academic_term_id,
         status_filter=status_filter,
+        search=search,
+        page=page,
     )
+    set_total_header(response, total)
     return [AcademicEventResponse.model_validate(row) for row in rows]
 
 

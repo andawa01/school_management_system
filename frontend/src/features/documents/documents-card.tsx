@@ -8,7 +8,9 @@ import { z } from 'zod'
 
 import { api, apiDownload, apiUpload, getErrorMessage } from '@/api/client'
 import { ConfirmDialog } from '@/components/confirm-dialog'
+import { PAGE_SIZE, pageCountOf, totalFromResponse } from '@/api/pagination'
 import { DataTable, type DataTableColumn } from '@/components/data-table'
+import { SearchForm } from '@/components/search-form'
 import { FormField } from '@/components/form-field'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -56,17 +58,25 @@ function ownerBasePath(ownerType: DocumentOwner): string {
 async function listDocuments(
   ownerType: DocumentOwner,
   ownerId: string,
-): Promise<DocumentItem[]> {
-  if (ownerType === 'student') {
-    const { data } = await api.GET('/api/v1/students/{student_id}/documents', {
-      params: { path: { student_id: ownerId } },
-    })
-    return data ?? []
+  search: string,
+  page: number,
+): Promise<{ items: DocumentItem[]; total: number }> {
+  const params = {
+    query: { search: search || undefined, page, page_size: PAGE_SIZE },
   }
-  const { data } = await api.GET('/api/v1/staff/{staff_id}/documents', {
-    params: { path: { staff_id: ownerId } },
+  if (ownerType === 'student') {
+    const { data, response } = await api.GET(
+      '/api/v1/students/{student_id}/documents',
+      { params: { ...params, path: { student_id: ownerId } } },
+    )
+    const rows = data ?? []
+    return { items: rows, total: totalFromResponse(response, rows) }
+  }
+  const { data, response } = await api.GET('/api/v1/staff/{staff_id}/documents', {
+    params: { ...params, path: { staff_id: ownerId } },
   })
-  return data ?? []
+  const rows = data ?? []
+  return { items: rows, total: totalFromResponse(response, rows) }
 }
 
 const uploadSchema = z.object({
@@ -231,13 +241,17 @@ export function DocumentsCard({
   const [uploadOpen, setUploadOpen] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<DocumentItem | null>(null)
   const [deleteError, setDeleteError] = useState<string | null>(null)
+  const [searchInput, setSearchInput] = useState('')
+  const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
 
   const documentsQuery = useQuery({
-    queryKey: ['documents', ownerType, ownerId],
-    queryFn: () => listDocuments(ownerType, ownerId),
+    queryKey: ['documents', ownerType, ownerId, search, page],
+    queryFn: () => listDocuments(ownerType, ownerId, search, page),
     enabled: Boolean(ownerId),
   })
-  const documents = documentsQuery.data ?? []
+  const documents = documentsQuery.data?.items ?? []
+  const pageCount = pageCountOf(documentsQuery.data?.total ?? 0)
 
   const downloadMutation = useMutation({
     mutationFn: async (document: DocumentItem) => {
@@ -361,7 +375,17 @@ export function DocumentsCard({
           </CardAction>
         ) : null}
       </CardHeader>
-      <CardContent>
+      <CardContent className="space-y-4">
+        <SearchForm
+          value={searchInput}
+          onChange={setSearchInput}
+          onSubmit={() => {
+            setSearch(searchInput.trim())
+            setPage(1)
+          }}
+          placeholder="Search by title or type"
+          ariaLabel="Search documents"
+        />
         <DataTable
           columns={columns}
           rows={documents}
@@ -369,6 +393,9 @@ export function DocumentsCard({
           isLoading={documentsQuery.isLoading}
           error={documentsQuery.error ? getErrorMessage(documentsQuery.error) : null}
           emptyMessage="No documents uploaded yet."
+          page={page}
+          pageCount={pageCount}
+          onPageChange={setPage}
         />
       </CardContent>
 

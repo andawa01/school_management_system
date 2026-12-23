@@ -13,6 +13,8 @@ from sqlalchemy import func, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import BadRequestError, ConflictError, NotFoundError
+from app.core.pagination import PageParams, fetch_page
+from app.core.search import like_pattern, matches_any
 from app.models.academics import AcademicYear, ClassSection, Room, Subject
 from app.models.identity import Person, User
 from app.models.people import Staff
@@ -162,6 +164,27 @@ async def _assignment_overlaps(
     return await db.scalar(statement) is not None
 
 
+def _matching_assignment_ids(pattern: str) -> Any:
+    matching_subjects = select(Subject.id).where(
+        matches_any(pattern, Subject.code, Subject.name)
+    )
+    matching_sections = select(ClassSection.id).where(
+        matches_any(pattern, ClassSection.code, ClassSection.name)
+    )
+    matching_staff = (
+        select(Staff.id)
+        .join(Person, Staff.person_id == Person.id)
+        .where(matches_any(pattern, Person.first_name, Person.last_name))
+    )
+    return select(ClassSubjectAssignment.id).where(
+        or_(
+            ClassSubjectAssignment.subject_id.in_(matching_subjects),
+            ClassSubjectAssignment.class_section_id.in_(matching_sections),
+            ClassSubjectAssignment.staff_id.in_(matching_staff),
+        )
+    )
+
+
 async def list_class_subject_assignments(
     db: AsyncSession,
     *,
@@ -169,7 +192,9 @@ async def list_class_subject_assignments(
     class_section_id: uuid.UUID | None = None,
     subject_id: uuid.UUID | None = None,
     staff_id: uuid.UUID | None = None,
-) -> list[ClassSubjectAssignment]:
+    search: str | None = None,
+    page: PageParams | None = None,
+) -> tuple[list[ClassSubjectAssignment], int]:
     statement = select(ClassSubjectAssignment)
 
     if academic_year_id is not None:
@@ -188,13 +213,19 @@ async def list_class_subject_assignments(
     if staff_id is not None:
         statement = statement.where(ClassSubjectAssignment.staff_id == staff_id)
 
+    if search:
+        statement = statement.where(
+            ClassSubjectAssignment.id.in_(
+                _matching_assignment_ids(like_pattern(search))
+            )
+        )
+
     statement = statement.order_by(
         ClassSubjectAssignment.effective_from.desc(),
         ClassSubjectAssignment.created_at,
     )
 
-    rows = await db.execute(statement)
-    return list(rows.scalars())
+    return await fetch_page(db, statement, page)
 
 
 async def create_class_subject_assignment(
@@ -323,7 +354,7 @@ async def update_class_subject_assignment(
         effective_to=new_to,
     ):
         raise BadRequestError(
-            "The new dates would leave some timetable slots outside " "the assignment.",
+            "The new dates would leave some timetable slots outside the assignment.",
         )
 
     if await _assignment_overlaps(
@@ -492,7 +523,9 @@ async def list_timetable_slots(
     staff_id: uuid.UUID | None = None,
     room_id: uuid.UUID | None = None,
     day_of_week: int | None = None,
-) -> list[TimetableSlot]:
+    search: str | None = None,
+    page: PageParams | None = None,
+) -> tuple[list[TimetableSlot], int]:
     statement = select(TimetableSlot)
 
     if academic_year_id is not None:
@@ -528,14 +561,25 @@ async def list_timetable_slots(
     if day_of_week is not None:
         statement = statement.where(TimetableSlot.day_of_week == day_of_week)
 
+    if search:
+        pattern = like_pattern(search)
+        matching_rooms = select(Room.id).where(matches_any(pattern, Room.name))
+        statement = statement.where(
+            or_(
+                TimetableSlot.class_subject_assignment_id.in_(
+                    _matching_assignment_ids(pattern)
+                ),
+                TimetableSlot.room_id.in_(matching_rooms),
+            )
+        )
+
     statement = statement.order_by(
         TimetableSlot.day_of_week,
         TimetableSlot.start_time,
         TimetableSlot.created_at,
     )
 
-    rows = await db.execute(statement)
-    return list(rows.scalars().unique())
+    return await fetch_page(db, statement, page)
 
 
 async def create_timetable_slot(

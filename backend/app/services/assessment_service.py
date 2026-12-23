@@ -19,6 +19,8 @@ from app.core.exceptions import (
     ForbiddenError,
     NotFoundError,
 )
+from app.core.pagination import PageParams, fetch_page
+from app.core.search import like_pattern, matches_any
 from app.models.academics import AcademicTerm, ClassSection, Subject
 from app.models.assessment import (
     Assessment,
@@ -94,7 +96,9 @@ async def list_grading_scales(
     *,
     status: str | None = None,
     name: str | None = None,
-) -> list[GradingScale]:
+    search: str | None = None,
+    page: PageParams | None = None,
+) -> tuple[list[GradingScale], int]:
     statement = select(GradingScale).options(selectinload(GradingScale.levels))
 
     if status is not None:
@@ -105,9 +109,13 @@ async def list_grading_scales(
             func.lower(GradingScale.name) == name.strip().lower(),
         )
 
+    if search:
+        statement = statement.where(
+            func.lower(GradingScale.name).like(like_pattern(search))
+        )
+
     statement = statement.order_by(GradingScale.name, GradingScale.version)
-    rows = await db.execute(statement)
-    return list(rows.scalars())
+    return await fetch_page(db, statement, page)
 
 
 async def _scale_used_by_published(db: AsyncSession, scale_id: uuid.UUID) -> bool:
@@ -612,7 +620,9 @@ async def list_assessments(
     workflow_status: str | None = None,
     operational_status: str | None = None,
     staff_id: uuid.UUID | None = None,
-) -> list[Assessment]:
+    search: str | None = None,
+    page: PageParams | None = None,
+) -> tuple[list[Assessment], int]:
     statement = select(Assessment).join(
         AcademicTerm,
         Assessment.academic_term_id == AcademicTerm.id,
@@ -652,12 +662,27 @@ async def list_assessments(
         )
         statement = statement.where(assignment)
 
+    if search:
+        pattern = like_pattern(search)
+        matching_subjects = select(Subject.id).where(
+            matches_any(pattern, Subject.code, Subject.name)
+        )
+        matching_sections = select(ClassSection.id).where(
+            matches_any(pattern, ClassSection.code, ClassSection.name)
+        )
+        statement = statement.where(
+            or_(
+                func.lower(Assessment.title).like(pattern),
+                Assessment.subject_id.in_(matching_subjects),
+                Assessment.class_section_id.in_(matching_sections),
+            )
+        )
+
     statement = statement.order_by(
         Assessment.assessment_date.desc(),
         Assessment.created_at.desc(),
     )
-    rows = await db.execute(statement)
-    return list(rows.scalars())
+    return await fetch_page(db, statement, page)
 
 
 async def create_assessment(
@@ -1016,7 +1041,10 @@ async def _valid_student_ids(
 async def list_results(
     db: AsyncSession,
     assessment_id: uuid.UUID,
-) -> list[dict[str, Any]]:
+    *,
+    search: str | None = None,
+    page: PageParams | None = None,
+) -> tuple[list[dict[str, Any]], int]:
     await get_assessment(db, assessment_id)
 
     statement = (
@@ -1040,8 +1068,29 @@ async def list_results(
         .where(ExamResult.assessment_id == assessment_id)
         .order_by(Person.last_name, Person.first_name, Student.admission_number)
     )
+
+    if search:
+        statement = statement.where(
+            matches_any(
+                like_pattern(search),
+                Person.first_name,
+                Person.last_name,
+                Student.admission_number,
+            )
+        )
+
+    total = int(
+        await db.scalar(
+            select(func.count()).select_from(statement.order_by(None).subquery())
+        )
+        or 0
+    )
+
+    if page is not None:
+        statement = statement.limit(page.limit).offset(page.offset)
+
     rows = await db.execute(statement)
-    return [dict(row) for row in rows.mappings()]
+    return [dict(row) for row in rows.mappings()], total
 
 
 async def bulk_enter_results(
@@ -1141,7 +1190,8 @@ async def bulk_enter_results(
         existing.entered_by = user.id
 
     await db.flush()
-    return await list_results(db, assessment_id)
+    results, _ = await list_results(db, assessment_id)
+    return results
 
 
 # --- Corrections and revisions -----------------------------------------
@@ -1210,7 +1260,9 @@ async def list_result_corrections(
     exam_result_id: uuid.UUID | None = None,
     assessment_id: uuid.UUID | None = None,
     requested_by: uuid.UUID | None = None,
-) -> list[ResultCorrectionRequest]:
+    search: str | None = None,
+    page: PageParams | None = None,
+) -> tuple[list[ResultCorrectionRequest], int]:
     statement = select(ResultCorrectionRequest)
 
     if assessment_id is not None:
@@ -1232,9 +1284,13 @@ async def list_result_corrections(
             ResultCorrectionRequest.requested_by == requested_by
         )
 
+    if search:
+        statement = statement.where(
+            func.lower(ResultCorrectionRequest.reason).like(like_pattern(search))
+        )
+
     statement = statement.order_by(ResultCorrectionRequest.created_at.desc())
-    rows = await db.execute(statement)
-    return list(rows.scalars())
+    return await fetch_page(db, statement, page)
 
 
 async def create_result_correction(
@@ -1377,7 +1433,9 @@ async def list_published_results(
     class_section_id: uuid.UUID | None = None,
     subject_id: uuid.UUID | None = None,
     student_id: uuid.UUID | None = None,
-) -> list[dict[str, Any]]:
+    search: str | None = None,
+    page: PageParams | None = None,
+) -> tuple[list[dict[str, Any]], int]:
     statement = (
         select(
             ExamResult.id.label("result_id"),
@@ -1425,12 +1483,37 @@ async def list_published_results(
     if student_id is not None:
         statement = statement.where(ExamResult.student_id == student_id)
 
+    if search:
+        statement = statement.where(
+            matches_any(
+                like_pattern(search),
+                Person.first_name,
+                Person.last_name,
+                Student.admission_number,
+                Assessment.title,
+                Subject.code,
+                Subject.name,
+                ClassSection.name,
+            )
+        )
+
     statement = statement.order_by(
         Person.last_name,
         Person.first_name,
         Assessment.assessment_date,
         Subject.code,
     )
+
+    total = int(
+        await db.scalar(
+            select(func.count()).select_from(statement.order_by(None).subquery())
+        )
+        or 0
+    )
+
+    if page is not None:
+        statement = statement.limit(page.limit).offset(page.offset)
+
     rows = await db.execute(statement)
 
     results: list[dict[str, Any]] = []
@@ -1441,7 +1524,7 @@ async def list_published_results(
             item["maximum_marks"],
         )
         results.append(item)
-    return results
+    return results, total
 
 
 async def get_report_card(
@@ -1471,7 +1554,7 @@ async def get_report_card(
 
     await _get_term(db, academic_term_id)
 
-    results = await list_published_results(
+    results, _ = await list_published_results(
         db,
         academic_term_id=academic_term_id,
         student_id=student_id,

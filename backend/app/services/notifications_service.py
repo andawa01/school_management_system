@@ -18,6 +18,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.core.exceptions import BadRequestError, ConflictError, NotFoundError
+from app.core.pagination import PageParams, fetch_page
+from app.core.search import like_pattern, matches_any
 from app.models.communications import (
     NOTIFICATION_CHANNELS,
     Notification,
@@ -413,23 +415,29 @@ async def list_outbox_events(
     db: AsyncSession,
     *,
     status_filter: str | None = None,
-    limit: int = 50,
-    offset: int = 0,
-) -> list[dict[str, Any]]:
-    statement = (
-        select(NotificationOutbox)
-        .order_by(
-            NotificationOutbox.created_at.desc(),
-            NotificationOutbox.id.desc(),
-        )
-        .limit(limit)
-        .offset(offset)
+    search: str | None = None,
+    page: PageParams | None = None,
+) -> tuple[list[dict[str, Any]], int]:
+    statement = select(NotificationOutbox).order_by(
+        NotificationOutbox.created_at.desc(),
+        NotificationOutbox.id.desc(),
     )
+
     if status_filter is not None:
         statement = statement.where(NotificationOutbox.status == status_filter)
 
-    events = list((await db.execute(statement)).scalars())
-    return await _outbox_payloads(db, events)
+    if search:
+        statement = statement.where(
+            matches_any(
+                like_pattern(search),
+                NotificationOutbox.event_type,
+                NotificationOutbox.idempotency_key,
+            )
+        )
+
+    events, total = await fetch_page(db, statement, page)
+    payloads = await _outbox_payloads(db, events)
+    return payloads, total
 
 
 async def get_outbox_event(

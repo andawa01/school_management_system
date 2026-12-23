@@ -19,6 +19,8 @@ from app.core.exceptions import (
     ConflictError,
     NotFoundError,
 )
+from app.core.pagination import PageParams, fetch_page
+from app.core.search import like_pattern, matches_any
 from app.core.storage import get_storage
 from app.models.documents import StoredFile
 from app.models.identity import User
@@ -194,7 +196,7 @@ def _report_card_table(data: dict[str, Any]) -> dict[str, Any]:
     return _table(
         title="Report card",
         subtitle=(
-            f"{student_name} ({data['admission_number']}) - " "published results only"
+            f"{student_name} ({data['admission_number']}) - published results only"
         ),
         columns=[
             ("subject_code", "Subject code"),
@@ -525,7 +527,7 @@ def _render_pdf(table: dict[str, Any]) -> bytes:
         for item in table["summary"]
     )
     subtitle_html = (
-        f"<p class=\"subtitle\">{html.escape(table['subtitle'])}</p>"
+        f'<p class="subtitle">{html.escape(table["subtitle"])}</p>'
         if table["subtitle"]
         else ""
     )
@@ -544,7 +546,7 @@ th {{ background: #eee; }}
 </style>
 </head>
 <body>
-<h1>{html.escape(table['title'])}</h1>
+<h1>{html.escape(table["title"])}</h1>
 {subtitle_html}
 <table>
 <thead><tr>{header_html}</tr></thead>
@@ -770,20 +772,28 @@ async def list_exports(
     db: AsyncSession,
     *,
     user_id: uuid.UUID,
-    limit: int = 50,
-    offset: int = 0,
-) -> list[ReportExport]:
-    rows = await db.execute(
+    search: str | None = None,
+    page: PageParams | None = None,
+) -> tuple[list[ReportExport], int]:
+    statement = (
         select(ReportExport)
         .where(ReportExport.generated_by == user_id)
         .order_by(
             ReportExport.requested_at.desc(),
             ReportExport.id.desc(),
         )
-        .limit(limit)
-        .offset(offset)
     )
-    return list(rows.scalars())
+
+    if search:
+        statement = statement.where(
+            matches_any(
+                like_pattern(search),
+                ReportExport.report_type,
+                ReportExport.file_format,
+            )
+        )
+
+    return await fetch_page(db, statement, page)
 
 
 async def get_export(

@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 
 import { api, getErrorMessage } from '@/api/client'
+import { PAGE_SIZE, pageCountOf, totalFromResponse } from '@/api/pagination'
 import type { components } from '@/api/schema'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { DataTable, type DataTableColumn } from '@/components/data-table'
@@ -46,6 +47,7 @@ export function StudentsPage() {
   const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState('')
+  const [page, setPage] = useState(1)
   const [dialog, setDialog] = useState<
     { mode: 'create' } | { mode: 'edit'; student: Student } | null
   >(null)
@@ -53,20 +55,25 @@ export function StudentsPage() {
   const [archiveError, setArchiveError] = useState<string | null>(null)
 
   const studentsQuery = useQuery({
-    queryKey: ['students', { status, search }],
+    queryKey: ['students', { status, search, page }],
     queryFn: async () => {
-      const { data } = await api.GET('/api/v1/students', {
+      const { data, response } = await api.GET('/api/v1/students', {
         params: {
           query: {
             status: status || undefined,
             search: search || undefined,
+            page,
+            page_size: PAGE_SIZE,
           },
         },
       })
-      return data ?? []
+      const rows = data ?? []
+      return { items: rows, total: totalFromResponse(response, rows) }
     },
   })
-  const students = studentsQuery.data ?? []
+  const students = studentsQuery.data?.items ?? []
+  const total = studentsQuery.data?.total ?? 0
+  const pageCount = pageCountOf(total)
 
   const archiveMutation = useMutation({
     mutationFn: async (student: Student) => {
@@ -192,6 +199,7 @@ export function StudentsPage() {
               onSubmit={(event) => {
                 event.preventDefault()
                 setSearch(searchInput.trim())
+                setPage(1)
               }}
             >
               <Input
@@ -208,7 +216,10 @@ export function StudentsPage() {
               aria-label="Filter by status"
               className="sm:w-48"
               value={status}
-              onChange={(event) => setStatus(event.target.value)}
+              onChange={(event) => {
+                setStatus(event.target.value)
+                setPage(1)
+              }}
             >
               {STATUS_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
@@ -224,6 +235,7 @@ export function StudentsPage() {
                   setSearchInput('')
                   setSearch('')
                   setStatus('')
+                  setPage(1)
                 }}
               >
                 Clear filters
@@ -240,6 +252,9 @@ export function StudentsPage() {
             emptyMessage={
               hasFilters ? 'No students match these filters.' : 'No students yet.'
             }
+            page={page}
+            pageCount={pageCount}
+            onPageChange={setPage}
           />
         </CardContent>
       </Card>

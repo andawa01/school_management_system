@@ -3,11 +3,12 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Request, status
+from fastapi import APIRouter, Depends, Query, Request, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import AuthContext, CurrentAuth, require_permission
 from app.core.database import get_db
+from app.core.pagination import Page, set_total_header
 from app.schemas.academics import (
     ClassSectionCreate,
     ClassSectionResponse,
@@ -49,10 +50,18 @@ def _details(request: Request) -> tuple[str | None, str | None]:
 async def list_grade_levels(
     context: CurrentAuth,
     db: Annotated[AsyncSession, Depends(get_db)],
+    response: Response,
+    page: Page,
+    search: str | None = Query(default=None),
 ) -> list[GradeLevelResponse]:
-    """List grade levels in teaching order."""
+    """List grade levels in teaching order. Search by name or code."""
 
-    rows = await academics_service.list_grade_levels(db)
+    rows, total = await academics_service.list_grade_levels(
+        db,
+        search=search,
+        page=page,
+    )
+    set_total_header(response, total)
     return [GradeLevelResponse.model_validate(row) for row in rows]
 
 
@@ -184,14 +193,20 @@ async def delete_grade_level(
 async def list_class_sections(
     context: CurrentAuth,
     db: Annotated[AsyncSession, Depends(get_db)],
+    response: Response,
+    page: Page,
     grade_level_id: UUID | None = None,
+    search: str | None = Query(default=None),
 ) -> list[ClassSectionResponse]:
-    """List class sections. Filter them by grade level if needed."""
+    """List class sections. Filter by grade level, search by code or name."""
 
-    rows = await academics_service.list_class_sections(
+    rows, total = await academics_service.list_class_sections(
         db,
         grade_level_id=grade_level_id,
+        search=search,
+        page=page,
     )
+    set_total_header(response, total)
     return [ClassSectionResponse.model_validate(row) for row in rows]
 
 
@@ -327,10 +342,18 @@ async def delete_class_section(
 async def list_subjects(
     context: CurrentAuth,
     db: Annotated[AsyncSession, Depends(get_db)],
+    response: Response,
+    page: Page,
+    search: str | None = Query(default=None),
 ) -> list[SubjectResponse]:
-    """List the subjects, in code order."""
+    """List the subjects, in code order. Search by code, name or description."""
 
-    rows = await academics_service.list_subjects(db)
+    rows, total = await academics_service.list_subjects(
+        db,
+        search=search,
+        page=page,
+    )
+    set_total_header(response, total)
     return [SubjectResponse.model_validate(row) for row in rows]
 
 
@@ -462,10 +485,18 @@ async def delete_subject(
 async def list_rooms(
     context: CurrentAuth,
     db: Annotated[AsyncSession, Depends(get_db)],
+    response: Response,
+    page: Page,
+    search: str | None = Query(default=None),
 ) -> list[RoomResponse]:
-    """List the rooms."""
+    """List the rooms. Search by name."""
 
-    rows = await academics_service.list_rooms(db)
+    rows, total = await academics_service.list_rooms(
+        db,
+        search=search,
+        page=page,
+    )
+    set_total_header(response, total)
     return [RoomResponse.model_validate(row) for row in rows]
 
 

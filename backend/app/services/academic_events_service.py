@@ -8,6 +8,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import BadRequestError, ConflictError, NotFoundError
+from app.core.pagination import PageParams
+from app.core.search import like_pattern, matches_any
 from app.models.academics import AcademicTerm
 from app.models.communications import (
     ACADEMIC_EVENT_AUDIENCES,
@@ -126,7 +128,9 @@ async def list_events(
     can_manage: bool,
     academic_term_id: uuid.UUID | None = None,
     status_filter: str | None = None,
-) -> list[AcademicEvent]:
+    search: str | None = None,
+    page: PageParams | None = None,
+) -> tuple[list[AcademicEvent], int]:
     statement = select(AcademicEvent).order_by(
         AcademicEvent.start_at,
         AcademicEvent.created_at,
@@ -137,15 +141,31 @@ async def list_events(
             AcademicEvent.academic_term_id == academic_term_id,
         )
 
+    if search:
+        statement = statement.where(
+            matches_any(
+                like_pattern(search),
+                AcademicEvent.title,
+                AcademicEvent.description,
+                AcademicEvent.location,
+            )
+        )
+
     if can_manage:
         if status_filter is not None:
             statement = statement.where(AcademicEvent.status == status_filter)
         rows = await db.execute(statement)
-        return list(rows.scalars())
+        events = list(rows.scalars())
+    else:
+        statement = statement.where(AcademicEvent.status == "PUBLISHED")
+        rows = await db.execute(statement)
+        events = [event for event in rows.scalars() if _is_visible(event, roles)]
 
-    statement = statement.where(AcademicEvent.status == "PUBLISHED")
-    rows = await db.execute(statement)
-    return [event for event in rows.scalars() if _is_visible(event, roles)]
+    total = len(events)
+    if page is not None:
+        events = events[page.offset : page.offset + page.limit]
+
+    return events, total
 
 
 async def get_visible_event(

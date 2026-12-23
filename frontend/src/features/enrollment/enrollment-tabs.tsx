@@ -5,7 +5,9 @@ import { Link } from 'react-router-dom'
 
 import { api, getErrorMessage } from '@/api/client'
 import type { components } from '@/api/schema'
+import { PAGE_SIZE, pageCountOf, totalFromResponse } from '@/api/pagination'
 import { DataTable, type DataTableColumn } from '@/components/data-table'
+import { SearchForm } from '@/components/search-form'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import {
@@ -48,25 +50,33 @@ export function EnrollmentsTab({
   canManage: boolean
 }) {
   const [status, setStatus] = useState('')
+  const [searchInput, setSearchInput] = useState('')
+  const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
   const [dialog, setDialog] = useState<
     { mode: 'create' } | { mode: 'manage'; enrollment: Enrollment } | null
   >(null)
 
   const enrollmentsQuery = useQuery({
-    queryKey: ['enrollments', { yearId: year.id, status }],
+    queryKey: ['enrollments', { yearId: year.id, status, search, page }],
     queryFn: async () => {
-      const { data } = await api.GET('/api/v1/enrollments', {
+      const { data, response } = await api.GET('/api/v1/enrollments', {
         params: {
           query: {
             academic_year_id: year.id,
             status: status || undefined,
+            search: search || undefined,
+            page,
+            page_size: PAGE_SIZE,
           },
         },
       })
-      return data ?? []
+      const rows = data ?? []
+      return { items: rows, total: totalFromResponse(response, rows) }
     },
   })
-  const enrollments = enrollmentsQuery.data ?? []
+  const enrollments = enrollmentsQuery.data?.items ?? []
+  const pageCount = pageCountOf(enrollmentsQuery.data?.total ?? 0)
 
   const studentsQuery = useStudentsList()
   const sectionsQuery = useClassSections()
@@ -141,11 +151,24 @@ export function EnrollmentsTab({
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="flex flex-col gap-2 sm:flex-row">
+          <SearchForm
+            value={searchInput}
+            onChange={setSearchInput}
+            onSubmit={() => {
+              setSearch(searchInput.trim())
+              setPage(1)
+            }}
+            placeholder="Search by student name or number"
+            ariaLabel="Search enrollments"
+          />
           <Select
             aria-label="Filter by enrollment status"
             className="sm:w-52"
             value={status}
-            onChange={(event) => setStatus(event.target.value)}
+            onChange={(event) => {
+              setStatus(event.target.value)
+              setPage(1)
+            }}
           >
             {STATUS_OPTIONS.map((option) => (
               <option key={option.value} value={option.value}>
@@ -164,10 +187,13 @@ export function EnrollmentsTab({
             enrollmentsQuery.error ? getErrorMessage(enrollmentsQuery.error) : null
           }
           emptyMessage={
-            status
-              ? 'No enrollments with this status.'
+            status || search
+              ? 'No enrollments match these filters.'
               : 'No enrollments for this year yet.'
           }
+          page={page}
+          pageCount={pageCount}
+          onPageChange={setPage}
         />
       </CardContent>
 

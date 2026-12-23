@@ -21,6 +21,8 @@ from app.core.exceptions import (
     ForbiddenError,
     NotFoundError,
 )
+from app.core.pagination import PageParams, fetch_page
+from app.core.search import like_pattern, matches_any
 from app.models.academics import AcademicYear, ClassSection, GradeLevel
 from app.models.enrollment import (
     ClassPlacement,
@@ -123,6 +125,21 @@ async def _get_active_placement(
 # --- Enrollments -------------------------------------------------------
 
 
+def _matching_student_ids(pattern: str) -> Any:
+    return (
+        select(Student.id)
+        .join(Person, Student.person_id == Person.id)
+        .where(
+            matches_any(
+                pattern,
+                Person.first_name,
+                Person.last_name,
+                Student.admission_number,
+            )
+        )
+    )
+
+
 async def list_enrollments(
     db: AsyncSession,
     *,
@@ -130,7 +147,9 @@ async def list_enrollments(
     student_id: uuid.UUID | None = None,
     status: str | None = None,
     class_section_id: uuid.UUID | None = None,
-) -> list[Enrollment]:
+    search: str | None = None,
+    page: PageParams | None = None,
+) -> tuple[list[Enrollment], int]:
     statement = select(Enrollment)
 
     if class_section_id is not None:
@@ -151,13 +170,17 @@ async def list_enrollments(
     if status is not None:
         statement = statement.where(Enrollment.status == status)
 
+    if search:
+        statement = statement.where(
+            Enrollment.student_id.in_(_matching_student_ids(like_pattern(search)))
+        )
+
     statement = statement.order_by(
         Enrollment.enrollment_date.desc(),
         Enrollment.created_at,
     )
 
-    rows = await db.execute(statement)
-    return list(rows.scalars().unique())
+    return await fetch_page(db, statement, page)
 
 
 async def create_enrollment(
@@ -509,7 +532,9 @@ async def list_class_teacher_assignments(
     academic_year_id: uuid.UUID | None = None,
     class_section_id: uuid.UUID | None = None,
     staff_id: uuid.UUID | None = None,
-) -> list[ClassTeacherAssignment]:
+    search: str | None = None,
+    page: PageParams | None = None,
+) -> tuple[list[ClassTeacherAssignment], int]:
     statement = select(ClassTeacherAssignment)
 
     if academic_year_id is not None:
@@ -525,13 +550,36 @@ async def list_class_teacher_assignments(
     if staff_id is not None:
         statement = statement.where(ClassTeacherAssignment.staff_id == staff_id)
 
+    if search:
+        pattern = like_pattern(search)
+        matching_staff = (
+            select(Staff.id)
+            .join(Person, Staff.person_id == Person.id)
+            .where(
+                matches_any(
+                    pattern,
+                    Person.first_name,
+                    Person.last_name,
+                    Staff.employee_number,
+                )
+            )
+        )
+        matching_sections = select(ClassSection.id).where(
+            matches_any(pattern, ClassSection.code, ClassSection.name)
+        )
+        statement = statement.where(
+            or_(
+                ClassTeacherAssignment.staff_id.in_(matching_staff),
+                ClassTeacherAssignment.class_section_id.in_(matching_sections),
+            )
+        )
+
     statement = statement.order_by(
         ClassTeacherAssignment.effective_from.desc(),
         ClassTeacherAssignment.created_at,
     )
 
-    rows = await db.execute(statement)
-    return list(rows.scalars())
+    return await fetch_page(db, statement, page)
 
 
 def _check_teacher_dates(
@@ -687,7 +735,9 @@ async def list_promotion_decisions(
     target_academic_year_id: uuid.UUID | None = None,
     student_id: uuid.UUID | None = None,
     status: str | None = None,
-) -> list[PromotionDecision]:
+    search: str | None = None,
+    page: PageParams | None = None,
+) -> tuple[list[PromotionDecision], int]:
     statement = select(PromotionDecision)
 
     if source_academic_year_id is not None:
@@ -706,10 +756,16 @@ async def list_promotion_decisions(
     if status is not None:
         statement = statement.where(PromotionDecision.status == status)
 
+    if search:
+        statement = statement.where(
+            PromotionDecision.student_id.in_(
+                _matching_student_ids(like_pattern(search))
+            )
+        )
+
     statement = statement.order_by(PromotionDecision.created_at)
 
-    rows = await db.execute(statement)
-    return list(rows.scalars())
+    return await fetch_page(db, statement, page)
 
 
 async def _validate_target_section(

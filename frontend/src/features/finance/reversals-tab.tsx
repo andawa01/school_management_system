@@ -3,7 +3,9 @@ import { Link } from 'react-router-dom'
 
 import { getErrorMessage } from '@/api/client'
 import type { components } from '@/api/schema'
+import { pageCountOf } from '@/api/pagination'
 import { DataTable, type DataTableColumn } from '@/components/data-table'
+import { SearchForm } from '@/components/search-form'
 import { PageHeader } from '@/components/page-header'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -14,7 +16,8 @@ import { studentLabel, useStudentsList } from '@/features/enrollment/lookups'
 import { AdjustmentRequestStatusBadge } from './finance-badges'
 import { ReversalCreateDialog } from './reversal-create-dialog'
 import { ReversalReviewDialog } from './reversal-review-dialog'
-import { usePayments, useAdjustmentRequests } from './finance-lookups'
+import { usePayments } from './finance-lookups'
+import { usePagedAdjustmentRequests } from './finance-paged-lookups'
 import { formatAdjustmentRequestType } from './finance-rules'
 import { formatDateTime } from '@/lib/format'
 
@@ -30,15 +33,21 @@ export function ReversalsTab() {
     user?.permissions.includes('finance.payment.allocate') ?? false
   const [requestType, setRequestType] = useState('REVERSAL')
   const [status, setStatus] = useState('')
+  const [searchInput, setSearchInput] = useState('')
+  const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
   const [reviewing, setReviewing] = useState<AdjustmentRequest | null>(null)
   const [creating, setCreating] = useState<AdjustmentRequest | null>(null)
 
-  const requestsQuery = useAdjustmentRequests({
+  const requestsQuery = usePagedAdjustmentRequests({
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     requestType: requestType as any,
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     status: status as any,
+    search,
+    page,
   })
+  const pageCount = pageCountOf(requestsQuery.data?.total ?? 0)
   const paymentsQuery = usePayments({})
   const studentsQuery = useStudentsList()
 
@@ -157,7 +166,10 @@ export function ReversalsTab() {
             id="reversal-status"
             className="sm:w-48"
             value={status}
-            onChange={(event) => setStatus(event.target.value)}
+            onChange={(event) => {
+              setStatus(event.target.value)
+              setPage(1)
+            }}
           >
             <option value="">All</option>
             {STATUSES.map((item) => (
@@ -174,7 +186,10 @@ export function ReversalsTab() {
             id="reversal-type"
             className="sm:w-48"
             value={requestType}
-            onChange={(event) => setRequestType(event.target.value)}
+            onChange={(event) => {
+              setRequestType(event.target.value)
+              setPage(1)
+            }}
           >
             <option value="">All</option>
             {REQUEST_TYPES.map((item) => (
@@ -186,14 +201,28 @@ export function ReversalsTab() {
         </CardContent>
       </Card>
 
+      <SearchForm
+        value={searchInput}
+        onChange={setSearchInput}
+        onSubmit={() => {
+          setSearch(searchInput.trim())
+          setPage(1)
+        }}
+        placeholder="Search the reason"
+        ariaLabel="Search adjustment requests"
+      />
+
       <DataTable
         columns={columns}
-        rows={requestsQuery.data ?? []}
+        rows={requestsQuery.data?.items ?? []}
         getRowId={(request) => request.id}
         isLoading={requestsQuery.isLoading}
         error={requestsQuery.error ? getErrorMessage(requestsQuery.error) : null}
         emptyMessage="No adjustment requests found."
         caption="Adjustment requests"
+        page={page}
+        pageCount={pageCount}
+        onPageChange={setPage}
       />
 
       {reviewing ? (

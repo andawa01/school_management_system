@@ -2,7 +2,9 @@ import { useState } from 'react'
 
 import { getErrorMessage } from '@/api/client'
 import type { components } from '@/api/schema'
+import { pageCountOf } from '@/api/pagination'
 import { DataTable, type DataTableColumn } from '@/components/data-table'
+import { SearchForm } from '@/components/search-form'
 import {
   Card,
   CardContent,
@@ -44,6 +46,9 @@ export function AcademicReportsTab() {
   const [classSectionId, setClassSectionId] = useState('')
   const [subjectId, setSubjectId] = useState('')
   const [studentId, setStudentId] = useState('')
+  const [searchInput, setSearchInput] = useState('')
+  const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
 
   const reportQuery = useAcademicReport({
     academicYearId: selectedYear?.id,
@@ -51,8 +56,11 @@ export function AcademicReportsTab() {
     classSectionId: classSectionId || undefined,
     subjectId: subjectId || undefined,
     studentId: studentId || undefined,
+    search,
+    page,
   })
   const report = reportQuery.data
+  const pageCount = pageCountOf(report?.total ?? 0)
 
   const columns: DataTableColumn<AcademicReportItem>[] = [
     {
@@ -105,6 +113,7 @@ export function AcademicReportsTab() {
               onChange={(event) => {
                 setYearId(event.target.value)
                 setTermId('')
+                setPage(1)
               }}
             >
               <option value="">All years</option>
@@ -124,7 +133,10 @@ export function AcademicReportsTab() {
             <Select
               id="academic-report-term"
               value={termId}
-              onChange={(event) => setTermId(event.target.value)}
+              onChange={(event) => {
+                setTermId(event.target.value)
+                setPage(1)
+              }}
               disabled={!selectedYear}
             >
               <option value="">All terms</option>
@@ -143,7 +155,10 @@ export function AcademicReportsTab() {
             <Select
               id="academic-report-class"
               value={classSectionId}
-              onChange={(event) => setClassSectionId(event.target.value)}
+              onChange={(event) => {
+                setClassSectionId(event.target.value)
+                setPage(1)
+              }}
             >
               <option value="">All classes</option>
               {sections.map((section) => (
@@ -161,7 +176,10 @@ export function AcademicReportsTab() {
             <Select
               id="academic-report-subject"
               value={subjectId}
-              onChange={(event) => setSubjectId(event.target.value)}
+              onChange={(event) => {
+                setSubjectId(event.target.value)
+                setPage(1)
+              }}
             >
               <option value="">All subjects</option>
               {subjects.map((subject) => (
@@ -179,7 +197,10 @@ export function AcademicReportsTab() {
             <Select
               id="academic-report-student"
               value={studentId}
-              onChange={(event) => setStudentId(event.target.value)}
+              onChange={(event) => {
+                setStudentId(event.target.value)
+                setPage(1)
+              }}
             >
               <option value="">All students</option>
               {students.map((student) => (
@@ -210,6 +231,17 @@ export function AcademicReportsTab() {
           </div>
         ) : null}
 
+        <SearchForm
+          value={searchInput}
+          onChange={setSearchInput}
+          onSubmit={() => {
+            setSearch(searchInput.trim())
+            setPage(1)
+          }}
+          placeholder="Search by student, subject, class or title"
+          ariaLabel="Search academic report"
+        />
+
         <DataTable
           columns={columns}
           rows={report?.items ?? []}
@@ -218,6 +250,9 @@ export function AcademicReportsTab() {
           error={reportQuery.error ? getErrorMessage(reportQuery.error) : null}
           emptyMessage="No published results match the filters."
           caption="Academic report"
+          page={page}
+          pageCount={pageCount}
+          onPageChange={setPage}
         />
       </CardContent>
     </Card>

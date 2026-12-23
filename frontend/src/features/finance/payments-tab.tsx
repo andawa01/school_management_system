@@ -4,7 +4,9 @@ import { Link } from 'react-router-dom'
 
 import { getErrorMessage } from '@/api/client'
 import type { components } from '@/api/schema'
+import { pageCountOf } from '@/api/pagination'
 import { DataTable, type DataTableColumn } from '@/components/data-table'
+import { SearchForm } from '@/components/search-form'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -20,7 +22,8 @@ import { studentLabel, useStudentsList } from '@/features/enrollment/lookups'
 import { formatDate } from '@/lib/format'
 
 import { PaymentStatusBadge } from './finance-badges'
-import { useCurrency, usePayments, usePaymentMethods } from './finance-lookups'
+import { useCurrency, usePaymentMethods } from './finance-lookups'
+import { usePagedPayments } from './finance-paged-lookups'
 import { PAYMENT_STATUS_VALUES, formatMoney } from './finance-rules'
 import { PaymentFormDialog } from './payment-dialogs'
 
@@ -35,18 +38,24 @@ export function PaymentsTab() {
   const [studentId, setStudentId] = useState('')
   const [status, setStatus] = useState<'' | PaymentStatus>('')
   const [methodId, setMethodId] = useState('')
+  const [searchInput, setSearchInput] = useState('')
+  const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
   const [createOpen, setCreateOpen] = useState(false)
 
   const studentsQuery = useStudentsList()
   const methodsQuery = usePaymentMethods()
-  const paymentsQuery = usePayments({
+  const paymentsQuery = usePagedPayments({
     studentId: studentId || undefined,
     status: status || undefined,
     methodId: methodId || undefined,
+    search,
+    page,
   })
   const students = studentsQuery.data ?? []
   const methods = methodsQuery.data ?? []
-  const payments = paymentsQuery.data ?? []
+  const payments = paymentsQuery.data?.items ?? []
+  const pageCount = pageCountOf(paymentsQuery.data?.total ?? 0)
 
   const methodLabel = (id: string) => {
     const method = methods.find((row) => row.id === id)
@@ -140,7 +149,10 @@ export function PaymentsTab() {
             aria-label="Filter by student"
             className="lg:w-72"
             value={studentId}
-            onChange={(event) => setStudentId(event.target.value)}
+            onChange={(event) => {
+              setStudentId(event.target.value)
+              setPage(1)
+            }}
           >
             <option value="">All students</option>
             {students.map((student) => (
@@ -153,7 +165,10 @@ export function PaymentsTab() {
             aria-label="Filter by payment method"
             className="lg:w-52"
             value={methodId}
-            onChange={(event) => setMethodId(event.target.value)}
+            onChange={(event) => {
+              setMethodId(event.target.value)
+              setPage(1)
+            }}
           >
             <option value="">All methods</option>
             {methods.map((method) => (
@@ -166,7 +181,10 @@ export function PaymentsTab() {
             aria-label="Filter by status"
             className="lg:w-48"
             value={status}
-            onChange={(event) => setStatus(event.target.value as '' | PaymentStatus)}
+            onChange={(event) => {
+              setStatus(event.target.value as '' | PaymentStatus)
+              setPage(1)
+            }}
           >
             <option value="">All statuses</option>
             {PAYMENT_STATUS_VALUES.map((value) => (
@@ -185,12 +203,26 @@ export function PaymentsTab() {
                 setStudentId('')
                 setStatus('')
                 setMethodId('')
+                setSearchInput('')
+                setSearch('')
+                setPage(1)
               }}
             >
               Clear filters
             </Button>
           ) : null}
         </div>
+
+        <SearchForm
+          value={searchInput}
+          onChange={setSearchInput}
+          onSubmit={() => {
+            setSearch(searchInput.trim())
+            setPage(1)
+          }}
+          placeholder="Search by reference, receipt or student"
+          ariaLabel="Search payments"
+        />
 
         <DataTable
           columns={columns}
@@ -209,8 +241,13 @@ export function PaymentsTab() {
                   : null
           }
           emptyMessage={
-            hasFilters ? 'No payments match these filters.' : 'No payments yet.'
+            hasFilters || search
+              ? 'No payments match these filters.'
+              : 'No payments yet.'
           }
+          page={page}
+          pageCount={pageCount}
+          onPageChange={setPage}
         />
       </CardContent>
 

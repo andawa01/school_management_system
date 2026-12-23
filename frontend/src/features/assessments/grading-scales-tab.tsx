@@ -1,15 +1,17 @@
 import { useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { LoaderCircle, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useForm } from 'react-hook-form'
 import { toast } from 'sonner'
 import { z } from 'zod'
 
 import { api, getErrorMessage } from '@/api/client'
+import { PAGE_SIZE, pageCountOf, totalFromResponse } from '@/api/pagination'
 import type { components } from '@/api/schema'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { DataTable, type DataTableColumn } from '@/components/data-table'
+import { SearchForm } from '@/components/search-form'
 import { FormField } from '@/components/form-field'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -35,7 +37,6 @@ import { Textarea } from '@/components/ui/textarea'
 import { useAuth } from '@/features/auth/use-auth'
 
 import { GradingScaleStatusBadge } from './assessment-badges'
-import { useGradingScales } from './assessment-lookups'
 
 type GradingScale = components['schemas']['GradingScaleResponse']
 type GradingScaleLevel = components['schemas']['GradingScaleLevelResponse']
@@ -399,6 +400,9 @@ export function GradingScalesTab() {
   const canManage = user?.permissions.includes('settings.manage') ?? false
 
   const [status, setStatus] = useState<ScaleStatus>('')
+  const [searchInput, setSearchInput] = useState('')
+  const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
   const [selectedId, setSelectedId] = useState('')
   const [scaleDialog, setScaleDialog] = useState<{ scale?: GradingScale } | null>(null)
   const [levelDialog, setLevelDialog] = useState<{ level?: GradingScaleLevel } | null>(
@@ -407,8 +411,25 @@ export function GradingScalesTab() {
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null)
   const [deleteError, setDeleteError] = useState<string | null>(null)
 
-  const scalesQuery = useGradingScales({ status: status || undefined })
-  const scales = scalesQuery.data ?? []
+  const scalesQuery = useQuery({
+    queryKey: ['grading-scales', status, search, page],
+    queryFn: async () => {
+      const { data, response } = await api.GET('/api/v1/grading-scales', {
+        params: {
+          query: {
+            status: status || undefined,
+            search: search || undefined,
+            page,
+            page_size: PAGE_SIZE,
+          },
+        },
+      })
+      const rows = data ?? []
+      return { items: rows, total: totalFromResponse(response, rows) }
+    },
+  })
+  const scales = scalesQuery.data?.items ?? []
+  const pageCount = pageCountOf(scalesQuery.data?.total ?? 0)
   const selectedScale =
     scales.find((scale) => scale.id === selectedId) ?? scales[0] ?? null
 
@@ -580,11 +601,24 @@ export function GradingScalesTab() {
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="flex flex-col gap-2 sm:flex-row">
+            <SearchForm
+              value={searchInput}
+              onChange={setSearchInput}
+              onSubmit={() => {
+                setSearch(searchInput.trim())
+                setPage(1)
+              }}
+              placeholder="Search by name or description"
+              ariaLabel="Search grading scales"
+            />
             <Select
               aria-label="Filter by grading scale status"
               className="sm:w-48"
               value={status}
-              onChange={(event) => setStatus(event.target.value as ScaleStatus)}
+              onChange={(event) => {
+                setStatus(event.target.value as ScaleStatus)
+                setPage(1)
+              }}
             >
               <option value="">All statuses</option>
               <option value="DRAFT">Draft</option>
@@ -607,8 +641,13 @@ export function GradingScalesTab() {
             isLoading={scalesQuery.isLoading}
             error={scalesQuery.error ? getErrorMessage(scalesQuery.error) : null}
             emptyMessage={
-              status ? 'No grading scales with this status.' : 'No grading scales yet.'
+              status || search
+                ? 'No grading scales match these filters.'
+                : 'No grading scales yet.'
             }
+            page={page}
+            pageCount={pageCount}
+            onPageChange={setPage}
           />
         </CardContent>
       </Card>

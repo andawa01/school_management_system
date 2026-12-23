@@ -1,12 +1,14 @@
 import { useQuery } from '@tanstack/react-query'
 
 import { api } from '@/api/client'
+import { PAGE_SIZE, totalFromResponse } from '@/api/pagination'
 
 export interface StudentReportFilters {
   status?: string
   search?: string
   academicYearId?: string
   classSectionId?: string
+  page?: number
 }
 
 export function useDashboard() {
@@ -33,6 +35,8 @@ export function useStudentReport(filters: StudentReportFilters) {
             search: filters.search || undefined,
             academic_year_id: filters.academicYearId || undefined,
             class_section_id: filters.classSectionId || undefined,
+            page: filters.page ?? 1,
+            page_size: PAGE_SIZE,
           },
         },
       })
@@ -51,6 +55,8 @@ export interface AttendanceReportFilters {
   studentId?: string
   fromDate?: string
   toDate?: string
+  search?: string
+  page?: number
 }
 
 export function useAttendanceReport(filters: AttendanceReportFilters) {
@@ -66,6 +72,9 @@ export function useAttendanceReport(filters: AttendanceReportFilters) {
             student_id: filters.studentId || undefined,
             from_date: filters.fromDate || undefined,
             to_date: filters.toDate || undefined,
+            search: filters.search || undefined,
+            page: filters.page ?? 1,
+            page_size: PAGE_SIZE,
           },
         },
       })
@@ -84,6 +93,8 @@ export interface AcademicReportFilters {
   classSectionId?: string
   subjectId?: string
   studentId?: string
+  search?: string
+  page?: number
 }
 
 export function useAcademicReport(filters: AcademicReportFilters) {
@@ -98,6 +109,9 @@ export function useAcademicReport(filters: AcademicReportFilters) {
             class_section_id: filters.classSectionId || undefined,
             subject_id: filters.subjectId || undefined,
             student_id: filters.studentId || undefined,
+            search: filters.search || undefined,
+            page: filters.page ?? 1,
+            page_size: PAGE_SIZE,
           },
         },
       })
@@ -113,6 +127,7 @@ export interface StaffReportFilters {
   departmentId?: string
   employmentStatus?: string
   search?: string
+  page?: number
 }
 
 export function useStaffReport(filters: StaffReportFilters) {
@@ -125,6 +140,8 @@ export function useStaffReport(filters: StaffReportFilters) {
             department_id: filters.departmentId || undefined,
             employment_status: filters.employmentStatus || undefined,
             search: filters.search || undefined,
+            page: filters.page ?? 1,
+            page_size: PAGE_SIZE,
           },
         },
       })
@@ -136,21 +153,31 @@ export function useStaffReport(filters: StaffReportFilters) {
   })
 }
 
-export function useReportExports() {
+export function useReportExports(
+  filters: { search?: string; page?: number } = {},
+) {
+  const { search, page = 1 } = filters
   return useQuery({
-    queryKey: ['reports', 'exports'],
+    queryKey: ['reports', 'exports', search ?? '', page],
     queryFn: async () => {
-      const { data } = await api.GET('/api/v1/report-exports', {
-        params: { query: { limit: 50, offset: 0 } },
+      const { data, response } = await api.GET('/api/v1/report-exports', {
+        params: {
+          query: {
+            search: search || undefined,
+            page,
+            page_size: PAGE_SIZE,
+          },
+        },
       })
-      return data ?? []
+      const rows = data ?? []
+      return { items: rows, total: totalFromResponse(response, rows) }
     },
     refetchInterval: (query) => {
-      const rows = query.state.data
-      if (!rows) {
+      const data = query.state.data
+      if (!data) {
         return false
       }
-      const waiting = rows.some(
+      const waiting = data.items.some(
         (row) => row.status === 'PENDING' || row.status === 'PROCESSING',
       )
       return waiting ? 4000 : false

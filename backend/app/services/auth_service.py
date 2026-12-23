@@ -181,13 +181,14 @@ async def complete_login(
 ) -> LoginResult:
     """Open a session after every authentication step has passed."""
 
-    user_session, refresh_token = (
-        await session_service.create_session_with_refresh_token(
-            db,
-            user_id=user.id,
-            ip_address=ip_address,
-            user_agent=user_agent,
-        )
+    (
+        user_session,
+        refresh_token,
+    ) = await session_service.create_session_with_refresh_token(
+        db,
+        user_id=user.id,
+        ip_address=ip_address,
+        user_agent=user_agent,
     )
 
     user.last_login_at = datetime.now(UTC)

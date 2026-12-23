@@ -93,8 +93,7 @@ class PromotionDecision(UUIDPrimaryKeyMixin, TimestampMixin, Base):
             name="uq_promotion_decisions_student_id_source_academic_year_id",
         ),
         CheckConstraint(
-            "decision IN ('PROMOTE', 'REPEAT', 'TRANSFER', 'WITHDRAW', "
-            "'UNASSIGNED')",
+            "decision IN ('PROMOTE', 'REPEAT', 'TRANSFER', 'WITHDRAW', 'UNASSIGNED')",
             name="decision",
         ),
         CheckConstraint(

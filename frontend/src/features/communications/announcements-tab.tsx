@@ -4,9 +4,11 @@ import { Plus } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { api, getErrorMessage } from '@/api/client'
+import { pageCountOf } from '@/api/pagination'
 import type { components } from '@/api/schema'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { DataTable, type DataTableColumn } from '@/components/data-table'
+import { SearchForm } from '@/components/search-form'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -36,13 +38,21 @@ export function AnnouncementsTab() {
   const canManage = user?.permissions.includes('announcements.manage') ?? false
 
   const [status, setStatus] = useState<'' | AnnouncementStatus>('')
+  const [searchInput, setSearchInput] = useState('')
+  const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
   const [createOpen, setCreateOpen] = useState(false)
   const [editing, setEditing] = useState<Announcement | null>(null)
   const [publishing, setPublishing] = useState<Announcement | null>(null)
   const [archiving, setArchiving] = useState<Announcement | null>(null)
 
-  const announcementsQuery = useAnnouncements(status || undefined)
-  const announcements = announcementsQuery.data ?? []
+  const announcementsQuery = useAnnouncements({
+    status: status || undefined,
+    search,
+    page,
+  })
+  const announcements = announcementsQuery.data?.items ?? []
+  const pageCount = pageCountOf(announcementsQuery.data?.total ?? 0)
 
   const publishMutation = useMutation({
     mutationFn: async (announcement: Announcement) => {
@@ -190,6 +200,16 @@ export function AnnouncementsTab() {
           ) : null}
         </CardHeader>
         <CardContent className="space-y-4">
+          <SearchForm
+            value={searchInput}
+            onChange={setSearchInput}
+            onSubmit={() => {
+              setSearch(searchInput.trim())
+              setPage(1)
+            }}
+            placeholder="Search the title or message"
+            ariaLabel="Search announcements"
+          />
           {canManage ? (
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
               <label htmlFor="announcement-status" className="text-sm font-medium">
@@ -199,9 +219,10 @@ export function AnnouncementsTab() {
                 id="announcement-status"
                 className="sm:w-48"
                 value={status}
-                onChange={(event) =>
+                onChange={(event) => {
                   setStatus(event.target.value as '' | AnnouncementStatus)
-                }
+                  setPage(1)
+                }}
               >
                 <option value="">All</option>
                 {ANNOUNCEMENT_STATUS_VALUES.map((item) => (
@@ -225,6 +246,9 @@ export function AnnouncementsTab() {
             }
             emptyMessage="No announcements found."
             caption="Announcements"
+            page={page}
+            pageCount={pageCount}
+            onPageChange={setPage}
           />
         </CardContent>
       </Card>

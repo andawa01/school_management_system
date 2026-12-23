@@ -4,12 +4,13 @@ from datetime import date
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Request, status
+from fastapi import APIRouter, Depends, Query, Request, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import AuthContext, CurrentAuth, require_permission
 from app.core.database import get_db
 from app.core.exceptions import ForbiddenError, NotFoundError
+from app.core.pagination import Page, set_total_header
 from app.models.academics import AcademicTerm
 from app.models.assessment import Assessment
 from app.models.people import Staff
@@ -204,14 +205,20 @@ async def _require_create_access(
 async def list_grading_scales(
     context: ReadScales,
     db: Annotated[AsyncSession, Depends(get_db)],
+    response: Response,
+    page: Page,
     status_filter: Annotated[GradingScaleStatus | None, Query(alias="status")] = None,
     name: Annotated[str | None, Query()] = None,
+    search: Annotated[str | None, Query()] = None,
 ) -> list[GradingScaleResponse]:
-    scales = await assessment_service.list_grading_scales(
+    scales, total = await assessment_service.list_grading_scales(
         db,
         status=status_filter,
         name=name,
+        search=search,
+        page=page,
     )
+    set_total_header(response, total)
     return [GradingScaleResponse.model_validate(scale) for scale in scales]
 
 
@@ -453,19 +460,24 @@ async def delete_grading_scale_level(
 async def list_assessments(
     context: ReadAssessments,
     db: Annotated[AsyncSession, Depends(get_db)],
+    response: Response,
+    page: Page,
     academic_term_id: Annotated[UUID | None, Query()] = None,
     academic_year_id: Annotated[UUID | None, Query()] = None,
     class_section_id: Annotated[UUID | None, Query()] = None,
     subject_id: Annotated[UUID | None, Query()] = None,
     workflow_status: Annotated[AssessmentWorkflowStatus | None, Query()] = None,
     operational_status: Annotated[AssessmentOperationalStatus | None, Query()] = None,
+    search: Annotated[str | None, Query()] = None,
 ) -> list[AssessmentResponse]:
+    """List assessments. Search by title, subject or class."""
+
     staff_id: UUID | None = None
     if not _is_manager(context):
         staff = await _teacher_staff(db, context)
         staff_id = staff.id
 
-    assessments = await assessment_service.list_assessments(
+    assessments, total = await assessment_service.list_assessments(
         db,
         academic_term_id=academic_term_id,
         academic_year_id=academic_year_id,
@@ -474,7 +486,10 @@ async def list_assessments(
         workflow_status=workflow_status,
         operational_status=operational_status,
         staff_id=staff_id,
+        search=search,
+        page=page,
     )
+    set_total_header(response, total)
     return [AssessmentResponse.model_validate(item) for item in assessments]
 
 
@@ -718,10 +733,21 @@ async def list_assessment_results(
     assessment_id: UUID,
     context: ReadResults,
     db: Annotated[AsyncSession, Depends(get_db)],
+    response: Response,
+    page: Page,
+    search: Annotated[str | None, Query()] = None,
 ) -> list[ExamResultResponse]:
+    """List one assessment's results. Search by student name or number."""
+
     assessment = await assessment_service.get_assessment(db, assessment_id)
     await _require_assessment_access(db, context, assessment=assessment)
-    rows = await assessment_service.list_results(db, assessment_id)
+    rows, total = await assessment_service.list_results(
+        db,
+        assessment_id,
+        search=search,
+        page=page,
+    )
+    set_total_header(response, total)
     return [ExamResultResponse.model_validate(row) for row in rows]
 
 
@@ -772,20 +798,28 @@ async def enter_assessment_results(
 async def list_published_results(
     context: ReadPublished,
     db: Annotated[AsyncSession, Depends(get_db)],
+    response: Response,
+    page: Page,
     academic_year_id: Annotated[UUID | None, Query()] = None,
     academic_term_id: Annotated[UUID | None, Query()] = None,
     class_section_id: Annotated[UUID | None, Query()] = None,
     subject_id: Annotated[UUID | None, Query()] = None,
     student_id: Annotated[UUID | None, Query()] = None,
+    search: Annotated[str | None, Query()] = None,
 ) -> list[PublishedResultResponse]:
-    rows = await assessment_service.list_published_results(
+    """List published results. Search by student, subject, class or title."""
+
+    rows, total = await assessment_service.list_published_results(
         db,
         academic_year_id=academic_year_id,
         academic_term_id=academic_term_id,
         class_section_id=class_section_id,
         subject_id=subject_id,
         student_id=student_id,
+        search=search,
+        page=page,
     )
+    set_total_header(response, total)
     return [PublishedResultResponse.model_validate(row) for row in rows]
 
 
@@ -811,21 +845,29 @@ async def read_report_card(
 async def list_result_corrections(
     context: ReadResults,
     db: Annotated[AsyncSession, Depends(get_db)],
+    response: Response,
+    page: Page,
     status_filter: Annotated[
         ResultCorrectionStatus | None,
         Query(alias="status"),
     ] = None,
     exam_result_id: Annotated[UUID | None, Query()] = None,
     assessment_id: Annotated[UUID | None, Query()] = None,
+    search: Annotated[str | None, Query()] = None,
 ) -> list[ResultCorrectionResponse]:
+    """List result correction requests. Search the reason."""
+
     requested_by = None if _is_manager(context) else context.user.id
-    corrections = await assessment_service.list_result_corrections(
+    corrections, total = await assessment_service.list_result_corrections(
         db,
         status=status_filter,
         exam_result_id=exam_result_id,
         assessment_id=assessment_id,
         requested_by=requested_by,
+        search=search,
+        page=page,
     )
+    set_total_header(response, total)
     return [ResultCorrectionResponse.model_validate(item) for item in corrections]
 
 

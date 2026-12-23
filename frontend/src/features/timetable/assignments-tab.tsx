@@ -9,7 +9,9 @@ import { z } from 'zod'
 import { api, getErrorMessage } from '@/api/client'
 import type { components } from '@/api/schema'
 import { ConfirmDialog } from '@/components/confirm-dialog'
+import { PAGE_SIZE, pageCountOf, totalFromResponse } from '@/api/pagination'
 import { DataTable, type DataTableColumn } from '@/components/data-table'
+import { SearchForm } from '@/components/search-form'
 import { FormField } from '@/components/form-field'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -276,6 +278,9 @@ export function AssignmentsTab({
 }) {
   const queryClient = useQueryClient()
   const [sectionFilter, setSectionFilter] = useState('')
+  const [searchInput, setSearchInput] = useState('')
+  const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
   const [dialog, setDialog] = useState<
     { mode: 'create' } | { mode: 'edit'; assignment: ClassSubjectAssignment } | null
   >(null)
@@ -283,20 +288,25 @@ export function AssignmentsTab({
   const [deleteError, setDeleteError] = useState<string | null>(null)
 
   const assignmentsQuery = useQuery({
-    queryKey: ['timetable', 'assignments', year.id, sectionFilter],
+    queryKey: ['timetable', 'assignments', year.id, sectionFilter, search, page],
     queryFn: async () => {
-      const { data } = await api.GET('/api/v1/timetable/assignments', {
+      const { data, response } = await api.GET('/api/v1/timetable/assignments', {
         params: {
           query: {
             academic_year_id: year.id,
             class_section_id: sectionFilter || undefined,
+            search: search || undefined,
+            page,
+            page_size: PAGE_SIZE,
           },
         },
       })
-      return data ?? []
+      const rows = data ?? []
+      return { items: rows, total: totalFromResponse(response, rows) }
     },
   })
-  const assignments = assignmentsQuery.data ?? []
+  const assignments = assignmentsQuery.data?.items ?? []
+  const pageCount = pageCountOf(assignmentsQuery.data?.total ?? 0)
 
   const sectionsQuery = useClassSections()
   const sections = sectionsQuery.data ?? []
@@ -429,7 +439,10 @@ export function AssignmentsTab({
             aria-label="Filter by class section"
             className="sm:w-72"
             value={sectionFilter}
-            onChange={(event) => setSectionFilter(event.target.value)}
+            onChange={(event) => {
+              setSectionFilter(event.target.value)
+              setPage(1)
+            }}
           >
             <option value="">All class sections</option>
             {sections.map((section) => (
@@ -449,6 +462,16 @@ export function AssignmentsTab({
           </Alert>
         ) : null}
 
+        <SearchForm
+          value={searchInput}
+          onChange={setSearchInput}
+          onSubmit={() => {
+            setSearch(searchInput.trim())
+            setPage(1)
+          }}
+          placeholder="Search by class, subject or teacher"
+          ariaLabel="Search subject assignments"
+        />
         <DataTable
           columns={columns}
           rows={assignments}
@@ -457,7 +480,10 @@ export function AssignmentsTab({
           error={
             assignmentsQuery.error ? getErrorMessage(assignmentsQuery.error) : null
           }
-          emptyMessage="No subject assignments for this year yet."
+          emptyMessage="No subject assignments match these filters."
+          page={page}
+          pageCount={pageCount}
+          onPageChange={setPage}
         />
       </CardContent>
 

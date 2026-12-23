@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 
 import { api, getErrorMessage } from '@/api/client'
 import type { components } from '@/api/schema'
+import { pageCountOf } from '@/api/pagination'
 import { DataTable, type DataTableColumn } from '@/components/data-table'
 import { Button } from '@/components/ui/button'
 import {
@@ -35,13 +36,16 @@ export function StaffReportsTab() {
   const [employmentStatus, setEmploymentStatus] = useState('')
   const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
 
   const reportQuery = useStaffReport({
     departmentId: departmentId || undefined,
     employmentStatus: employmentStatus || undefined,
     search: search || undefined,
+    page,
   })
   const report = reportQuery.data
+  const pageCount = pageCountOf(report?.total ?? 0)
 
   const columns: DataTableColumn<StaffReportItem>[] = [
     {
@@ -83,6 +87,7 @@ export function StaffReportsTab() {
           onSubmit={(event) => {
             event.preventDefault()
             setSearch(searchInput.trim())
+            setPage(1)
           }}
         >
           <div className="space-y-1">
@@ -93,7 +98,10 @@ export function StaffReportsTab() {
               id="staff-report-department"
               className="lg:w-48"
               value={departmentId}
-              onChange={(event) => setDepartmentId(event.target.value)}
+              onChange={(event) => {
+                setDepartmentId(event.target.value)
+                setPage(1)
+              }}
             >
               <option value="">All departments</option>
               {departments.map((department) => (
@@ -112,7 +120,10 @@ export function StaffReportsTab() {
               id="staff-report-status"
               className="lg:w-44"
               value={employmentStatus}
-              onChange={(event) => setEmploymentStatus(event.target.value)}
+              onChange={(event) => {
+                setEmploymentStatus(event.target.value)
+                setPage(1)
+              }}
             >
               <option value="">All</option>
               {STAFF_EMPLOYMENT_STATUS_VALUES.map((item) => (
@@ -169,6 +180,9 @@ export function StaffReportsTab() {
           error={reportQuery.error ? getErrorMessage(reportQuery.error) : null}
           emptyMessage="No staff members match the filters."
           caption="Staff report"
+          page={page}
+          pageCount={pageCount}
+          onPageChange={setPage}
         />
       </CardContent>
     </Card>

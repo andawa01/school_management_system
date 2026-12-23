@@ -3,11 +3,12 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Request, status
+from fastapi import APIRouter, Depends, Query, Request, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import AuthContext, require_permission
 from app.core.database import get_db
+from app.core.pagination import Page, set_total_header
 from app.models.finance import Invoice, Payment
 from app.schemas.finance import (
     AdjustmentRequestStatus,
@@ -127,9 +128,20 @@ async def _payment_out(
 async def list_fee_categories(
     context: ReadFinance,
     db: Annotated[AsyncSession, Depends(get_db)],
+    response: Response,
+    page: Page,
     is_active: Annotated[bool | None, Query()] = None,
+    search: Annotated[str | None, Query()] = None,
 ) -> list[FeeCategoryResponse]:
-    categories = await finance_service.list_fee_categories(db, is_active=is_active)
+    """List fee categories. Search by name or description."""
+
+    categories, total = await finance_service.list_fee_categories(
+        db,
+        is_active=is_active,
+        search=search,
+        page=page,
+    )
+    set_total_header(response, total)
     return [FeeCategoryResponse.model_validate(item) for item in categories]
 
 
@@ -221,16 +233,24 @@ async def update_fee_category(
 async def list_fee_structures(
     context: ReadFinance,
     db: Annotated[AsyncSession, Depends(get_db)],
+    response: Response,
+    page: Page,
     academic_year_id: Annotated[UUID | None, Query()] = None,
     grade_level_id: Annotated[UUID | None, Query()] = None,
     is_active: Annotated[bool | None, Query()] = None,
+    search: Annotated[str | None, Query()] = None,
 ) -> list[FeeStructureResponse]:
-    structures = await finance_service.list_fee_structures(
+    """List fee structures. Search by name or description."""
+
+    structures, total = await finance_service.list_fee_structures(
         db,
         academic_year_id=academic_year_id,
         grade_level_id=grade_level_id,
         is_active=is_active,
+        search=search,
+        page=page,
     )
+    set_total_header(response, total)
     return [FeeStructureResponse.model_validate(item) for item in structures]
 
 
@@ -447,18 +467,26 @@ async def delete_fee_structure_item(
 async def list_fee_discounts(
     context: ReadFinance,
     db: Annotated[AsyncSession, Depends(get_db)],
+    response: Response,
+    page: Page,
     student_id: Annotated[UUID | None, Query()] = None,
     academic_year_id: Annotated[UUID | None, Query()] = None,
     academic_term_id: Annotated[UUID | None, Query()] = None,
     is_active: Annotated[bool | None, Query()] = None,
+    search: Annotated[str | None, Query()] = None,
 ) -> list[FeeDiscountResponse]:
-    discounts = await finance_service.list_fee_discounts(
+    """List fee discounts. Search by reason or student name or number."""
+
+    discounts, total = await finance_service.list_fee_discounts(
         db,
         student_id=student_id,
         academic_year_id=academic_year_id,
         academic_term_id=academic_term_id,
         is_active=is_active,
+        search=search,
+        page=page,
     )
+    set_total_header(response, total)
     return [FeeDiscountResponse.model_validate(item) for item in discounts]
 
 
@@ -552,18 +580,26 @@ async def update_fee_discount(
 async def list_invoices(
     context: ReadFinance,
     db: Annotated[AsyncSession, Depends(get_db)],
+    response: Response,
+    page: Page,
     student_id: Annotated[UUID | None, Query()] = None,
     academic_year_id: Annotated[UUID | None, Query()] = None,
     academic_term_id: Annotated[UUID | None, Query()] = None,
     status_filter: Annotated[InvoiceStatus | None, Query(alias="status")] = None,
+    search: Annotated[str | None, Query()] = None,
 ) -> list[InvoiceResponse]:
-    invoices = await finance_service.list_invoices(
+    """List invoices. Search by invoice number or student name or number."""
+
+    invoices, total = await finance_service.list_invoices(
         db,
         student_id=student_id,
         academic_year_id=academic_year_id,
         academic_term_id=academic_term_id,
         status=status_filter,
+        search=search,
+        page=page,
     )
+    set_total_header(response, total)
     responses = [await _invoice_out(db, invoice) for invoice in invoices]
     await db.commit()
     return responses
@@ -725,9 +761,20 @@ async def add_invoice_adjustment(
 async def list_payment_methods(
     context: ReadFinance,
     db: Annotated[AsyncSession, Depends(get_db)],
+    response: Response,
+    page: Page,
     is_active: Annotated[bool | None, Query()] = None,
+    search: Annotated[str | None, Query()] = None,
 ) -> list[PaymentMethodResponse]:
-    methods = await finance_service.list_payment_methods(db, is_active=is_active)
+    """List payment methods. Search by name or code."""
+
+    methods, total = await finance_service.list_payment_methods(
+        db,
+        is_active=is_active,
+        search=search,
+        page=page,
+    )
+    set_total_header(response, total)
     return [PaymentMethodResponse.model_validate(item) for item in methods]
 
 
@@ -818,16 +865,24 @@ async def update_payment_method(
 async def list_payments(
     context: ReadFinance,
     db: Annotated[AsyncSession, Depends(get_db)],
+    response: Response,
+    page: Page,
     student_id: Annotated[UUID | None, Query()] = None,
     status_filter: Annotated[PaymentStatus | None, Query(alias="status")] = None,
     payment_method_id: Annotated[UUID | None, Query()] = None,
+    search: Annotated[str | None, Query()] = None,
 ) -> list[PaymentResponse]:
-    payments = await finance_service.list_payments(
+    """List payments. Search by reference, receipt or student."""
+
+    payments, total = await finance_service.list_payments(
         db,
         student_id=student_id,
         status=status_filter,
         payment_method_id=payment_method_id,
+        search=search,
+        page=page,
     )
+    set_total_header(response, total)
     return [await _payment_out(db, payment) for payment in payments]
 
 
@@ -958,14 +1013,22 @@ async def create_refund(
 async def list_refunds(
     context: ReadFinance,
     db: Annotated[AsyncSession, Depends(get_db)],
+    response: Response,
+    page: Page,
     payment_id: Annotated[UUID | None, Query()] = None,
     status_filter: Annotated[RefundStatus | None, Query(alias="status")] = None,
+    search: Annotated[str | None, Query()] = None,
 ) -> list[RefundResponse]:
-    refunds = await finance_service.list_refunds(
+    """List refunds. Search by refund reference or reason."""
+
+    refunds, total = await finance_service.list_refunds(
         db,
         payment_id=payment_id,
         status=status_filter,
+        search=search,
+        page=page,
     )
+    set_total_header(response, total)
     return [RefundResponse.model_validate(item) for item in refunds]
 
 
@@ -1093,19 +1156,27 @@ async def create_adjustment_request(
 async def list_adjustment_requests(
     context: ReadFinance,
     db: Annotated[AsyncSession, Depends(get_db)],
+    response: Response,
+    page: Page,
     payment_id: Annotated[UUID | None, Query()] = None,
     status_filter: Annotated[
         AdjustmentRequestStatus | None,
         Query(alias="status"),
     ] = None,
     request_type: Annotated[AdjustmentRequestType | None, Query()] = None,
+    search: Annotated[str | None, Query()] = None,
 ) -> list[PaymentAdjustmentRequestResponse]:
-    requests = await finance_service.list_adjustment_requests(
+    """List payment adjustment requests. Search the reason."""
+
+    requests, total = await finance_service.list_adjustment_requests(
         db,
         payment_id=payment_id,
         status=status_filter,
         request_type=request_type,
+        search=search,
+        page=page,
     )
+    set_total_header(response, total)
     return [PaymentAdjustmentRequestResponse.model_validate(item) for item in requests]
 
 

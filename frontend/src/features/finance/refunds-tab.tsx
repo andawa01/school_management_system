@@ -5,7 +5,9 @@ import { toast } from 'sonner'
 
 import { api, getErrorMessage } from '@/api/client'
 import type { components } from '@/api/schema'
+import { pageCountOf } from '@/api/pagination'
 import { DataTable, type DataTableColumn } from '@/components/data-table'
+import { SearchForm } from '@/components/search-form'
 import { PageHeader } from '@/components/page-header'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -16,7 +18,8 @@ import { studentLabel, useStudentsList } from '@/features/enrollment/lookups'
 
 import { RefundReviewDialog } from './refund-review-dialog'
 import { RefundStatusBadge } from './finance-badges'
-import { useCurrency, usePayments, useRefunds } from './finance-lookups'
+import { useCurrency, usePayments } from './finance-lookups'
+import { usePagedRefunds } from './finance-paged-lookups'
 import { formatMoney } from './finance-rules'
 import { formatDateTime } from '@/lib/format'
 
@@ -30,11 +33,15 @@ export function RefundsTab() {
   const currency = useCurrency()
   const canReview = user?.permissions.includes('finance.refund.approve') ?? false
   const [status, setStatus] = useState('')
+  const [searchInput, setSearchInput] = useState('')
+  const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
   const [reviewing, setReviewing] = useState<Refund | null>(null)
   const [processing, setProcessing] = useState<Refund | null>(null)
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const refundsQuery = useRefunds({ status: status as any })
+  const refundsQuery = usePagedRefunds({ status: status as any, search, page })
+  const pageCount = pageCountOf(refundsQuery.data?.total ?? 0)
   const paymentsQuery = usePayments({})
   const studentsQuery = useStudentsList()
 
@@ -163,6 +170,16 @@ export function RefundsTab() {
 
       <Card>
         <CardContent className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <SearchForm
+            value={searchInput}
+            onChange={setSearchInput}
+            onSubmit={() => {
+              setSearch(searchInput.trim())
+              setPage(1)
+            }}
+            placeholder="Search by reference or reason"
+            ariaLabel="Search refunds"
+          />
           <label htmlFor="refund-status" className="text-sm font-medium">
             Status
           </label>
@@ -170,7 +187,10 @@ export function RefundsTab() {
             id="refund-status"
             className="sm:w-48"
             value={status}
-            onChange={(event) => setStatus(event.target.value)}
+            onChange={(event) => {
+              setStatus(event.target.value)
+              setPage(1)
+            }}
           >
             <option value="">All</option>
             {STATUSES.map((item) => (
@@ -184,12 +204,15 @@ export function RefundsTab() {
 
       <DataTable
         columns={columns}
-        rows={refundsQuery.data ?? []}
+        rows={refundsQuery.data?.items ?? []}
         getRowId={(refund) => refund.id}
         isLoading={refundsQuery.isLoading}
         error={refundsQuery.error ? getErrorMessage(refundsQuery.error) : null}
         emptyMessage="No refunds found."
         caption="Refunds"
+        page={page}
+        pageCount={pageCount}
+        onPageChange={setPage}
       />
 
       {reviewing ? (

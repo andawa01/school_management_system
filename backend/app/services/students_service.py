@@ -13,6 +13,7 @@ from sqlalchemy import func, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import BadRequestError, ConflictError, NotFoundError
+from app.core.pagination import PageParams, fetch_page
 from app.models.identity import Person
 from app.models.people import Student
 from app.models.settings import SystemSetting
@@ -164,7 +165,8 @@ async def list_students(
     *,
     status: str | None = None,
     search: str | None = None,
-) -> list[Student]:
+    page: PageParams | None = None,
+) -> tuple[list[Student], int]:
     statement = select(Student).join(Person, Student.person_id == Person.id)
 
     if status is not None:
@@ -186,8 +188,7 @@ async def list_students(
         Student.admission_number,
     )
 
-    rows = await db.execute(statement)
-    return list(rows.scalars().unique())
+    return await fetch_page(db, statement, page)
 
 
 async def update_student(

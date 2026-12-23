@@ -12,6 +12,7 @@ from sqlalchemy import func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import BadRequestError, ConflictError, NotFoundError
+from app.core.pagination import PageParams, fetch_page
 from app.models.identity import Person
 from app.models.people import Guardian, Student, StudentGuardian
 
@@ -101,7 +102,8 @@ async def list_guardians(
     db: AsyncSession,
     *,
     search: str | None = None,
-) -> list[Guardian]:
+    page: PageParams | None = None,
+) -> tuple[list[Guardian], int]:
     statement = select(Guardian).join(Person, Guardian.person_id == Person.id)
 
     if search:
@@ -116,8 +118,7 @@ async def list_guardians(
 
     statement = statement.order_by(Person.last_name, Person.first_name)
 
-    rows = await db.execute(statement)
-    return list(rows.scalars().unique())
+    return await fetch_page(db, statement, page)
 
 
 async def update_guardian(

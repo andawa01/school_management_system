@@ -4,6 +4,7 @@ import { Pencil, Plus } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
 import { api, getErrorMessage } from '@/api/client'
+import { PAGE_SIZE, pageCountOf, totalFromResponse } from '@/api/pagination'
 import type { components } from '@/api/schema'
 import { DataTable, type DataTableColumn } from '@/components/data-table'
 import { PageHeader } from '@/components/page-header'
@@ -31,20 +32,25 @@ export function GuardiansPage() {
 
   const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
   const [dialog, setDialog] = useState<
     { mode: 'create' } | { mode: 'edit'; guardian: Guardian } | null
   >(null)
 
   const guardiansQuery = useQuery({
-    queryKey: ['guardians', search],
+    queryKey: ['guardians', { search, page }],
     queryFn: async () => {
-      const { data } = await api.GET('/api/v1/guardians', {
-        params: { query: { search: search || undefined } },
+      const { data, response } = await api.GET('/api/v1/guardians', {
+        params: {
+          query: { search: search || undefined, page, page_size: PAGE_SIZE },
+        },
       })
-      return data ?? []
+      const rows = data ?? []
+      return { items: rows, total: totalFromResponse(response, rows) }
     },
   })
-  const guardians = guardiansQuery.data ?? []
+  const guardians = guardiansQuery.data?.items ?? []
+  const pageCount = pageCountOf(guardiansQuery.data?.total ?? 0)
 
   const columns: DataTableColumn<Guardian>[] = [
     {
@@ -132,6 +138,7 @@ export function GuardiansPage() {
             onSubmit={(event) => {
               event.preventDefault()
               setSearch(searchInput.trim())
+              setPage(1)
             }}
           >
             <Input
@@ -150,6 +157,7 @@ export function GuardiansPage() {
                 onClick={() => {
                   setSearchInput('')
                   setSearch('')
+                  setPage(1)
                 }}
               >
                 Clear
@@ -166,6 +174,9 @@ export function GuardiansPage() {
             emptyMessage={
               search ? 'No guardians match this search.' : 'No guardians yet.'
             }
+            page={page}
+            pageCount={pageCount}
+            onPageChange={setPage}
           />
         </CardContent>
       </Card>

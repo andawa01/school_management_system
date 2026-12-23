@@ -9,7 +9,9 @@ import { z } from 'zod'
 import { api, getErrorMessage } from '@/api/client'
 import type { components } from '@/api/schema'
 import { ConfirmDialog } from '@/components/confirm-dialog'
+import { PAGE_SIZE, pageCountOf, totalFromResponse } from '@/api/pagination'
 import { DataTable, type DataTableColumn } from '@/components/data-table'
+import { SearchForm } from '@/components/search-form'
 import { FormField } from '@/components/form-field'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -347,6 +349,9 @@ export function ClassTimetableTab({
   >(null)
   const [deleteTarget, setDeleteTarget] = useState<TimetableSlot | null>(null)
   const [deleteError, setDeleteError] = useState<string | null>(null)
+  const [searchInput, setSearchInput] = useState('')
+  const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
 
   const sectionsQuery = useClassSections()
   const sections = sectionsQuery.data ?? []
@@ -396,21 +401,26 @@ export function ClassTimetableTab({
   const assignments = assignmentsQuery.data ?? []
 
   const slotsQuery = useQuery({
-    queryKey: ['timetable', 'slots', year.id, selectedSection?.id],
+    queryKey: ['timetable', 'slots', year.id, selectedSection?.id, search, page],
     queryFn: async () => {
-      const { data } = await api.GET('/api/v1/timetable/slots', {
+      const { data, response } = await api.GET('/api/v1/timetable/slots', {
         params: {
           query: {
             academic_year_id: year.id,
             class_section_id: selectedSection?.id,
+            search: search || undefined,
+            page,
+            page_size: PAGE_SIZE,
           },
         },
       })
-      return data ?? []
+      const rows = data ?? []
+      return { items: rows, total: totalFromResponse(response, rows) }
     },
     enabled: selectedSection !== null && canManage,
   })
-  const slots = slotsQuery.data ?? []
+  const slots = slotsQuery.data?.items ?? []
+  const pageCount = pageCountOf(slotsQuery.data?.total ?? 0)
 
   const deleteMutation = useMutation({
     mutationFn: async (slot: TimetableSlot) => {
@@ -636,13 +646,26 @@ export function ClassTimetableTab({
         {canManage ? (
           <div className="space-y-2 pt-2">
             <h3 className="text-sm font-medium">All lessons for this class</h3>
+            <SearchForm
+              value={searchInput}
+              onChange={setSearchInput}
+              onSubmit={() => {
+                setSearch(searchInput.trim())
+                setPage(1)
+              }}
+              placeholder="Search by subject or teacher"
+              ariaLabel="Search timetable lessons"
+            />
             <DataTable
               columns={columns}
               rows={slots}
               getRowId={(slot) => slot.id}
               isLoading={slotsQuery.isLoading || assignmentsQuery.isLoading}
               error={slotsQuery.error ? getErrorMessage(slotsQuery.error) : null}
-              emptyMessage="No lessons have been added for this class yet."
+              emptyMessage="No lessons match these filters."
+              page={page}
+              pageCount={pageCount}
+              onPageChange={setPage}
             />
             <p className="text-xs text-muted-foreground">
               Started lessons cannot be deleted. Set an end date in Edit lesson to end

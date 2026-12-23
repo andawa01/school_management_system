@@ -4,7 +4,9 @@ import { Link } from 'react-router-dom'
 
 import { getErrorMessage } from '@/api/client'
 import type { components } from '@/api/schema'
+import { pageCountOf } from '@/api/pagination'
 import { DataTable, type DataTableColumn } from '@/components/data-table'
+import { SearchForm } from '@/components/search-form'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -20,7 +22,8 @@ import { studentLabel, useStudentsList } from '@/features/enrollment/lookups'
 import { formatDate } from '@/lib/format'
 
 import { InvoiceStatusBadge } from './finance-badges'
-import { useCurrency, useInvoices, useYearTerms } from './finance-lookups'
+import { useCurrency, useYearTerms } from './finance-lookups'
+import { usePagedInvoices } from './finance-paged-lookups'
 import { INVOICE_STATUS_VALUES, formatMoney } from './finance-rules'
 import { InvoiceFormDialog } from './invoice-dialogs'
 
@@ -36,19 +39,25 @@ export function InvoicesTab({ year }: { year: AcademicYear }) {
   const [studentId, setStudentId] = useState('')
   const [termId, setTermId] = useState('')
   const [status, setStatus] = useState<'' | InvoiceStatus>('')
+  const [searchInput, setSearchInput] = useState('')
+  const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
   const [createOpen, setCreateOpen] = useState(false)
 
   const studentsQuery = useStudentsList()
   const termsQuery = useYearTerms(year.id)
-  const invoicesQuery = useInvoices({
+  const invoicesQuery = usePagedInvoices({
     yearId: year.id,
     studentId: studentId || undefined,
     termId: termId || undefined,
     status: status || undefined,
+    search,
+    page,
   })
   const students = studentsQuery.data ?? []
   const terms = termsQuery.data ?? []
-  const invoices = invoicesQuery.data ?? []
+  const invoices = invoicesQuery.data?.items ?? []
+  const pageCount = pageCountOf(invoicesQuery.data?.total ?? 0)
 
   const termLabel = (termKey: string | null) => {
     if (!termKey) {
@@ -147,7 +156,10 @@ export function InvoicesTab({ year }: { year: AcademicYear }) {
             aria-label="Filter by student"
             className="lg:w-72"
             value={studentId}
-            onChange={(event) => setStudentId(event.target.value)}
+            onChange={(event) => {
+              setStudentId(event.target.value)
+              setPage(1)
+            }}
           >
             <option value="">All students</option>
             {students.map((student) => (
@@ -160,7 +172,10 @@ export function InvoicesTab({ year }: { year: AcademicYear }) {
             aria-label="Filter by term"
             className="lg:w-52"
             value={termId}
-            onChange={(event) => setTermId(event.target.value)}
+            onChange={(event) => {
+              setTermId(event.target.value)
+              setPage(1)
+            }}
           >
             <option value="">All terms</option>
             {terms.map((term) => (
@@ -173,7 +188,10 @@ export function InvoicesTab({ year }: { year: AcademicYear }) {
             aria-label="Filter by status"
             className="lg:w-44"
             value={status}
-            onChange={(event) => setStatus(event.target.value as '' | InvoiceStatus)}
+            onChange={(event) => {
+              setStatus(event.target.value as '' | InvoiceStatus)
+              setPage(1)
+            }}
           >
             <option value="">All statuses</option>
             {INVOICE_STATUS_VALUES.map((value) => (
@@ -192,12 +210,26 @@ export function InvoicesTab({ year }: { year: AcademicYear }) {
                 setStudentId('')
                 setTermId('')
                 setStatus('')
+                setSearchInput('')
+                setSearch('')
+                setPage(1)
               }}
             >
               Clear filters
             </Button>
           ) : null}
         </div>
+
+        <SearchForm
+          value={searchInput}
+          onChange={setSearchInput}
+          onSubmit={() => {
+            setSearch(searchInput.trim())
+            setPage(1)
+          }}
+          placeholder="Search by invoice or student"
+          ariaLabel="Search invoices"
+        />
 
         <DataTable
           columns={columns}
@@ -214,10 +246,13 @@ export function InvoicesTab({ year }: { year: AcademicYear }) {
                   : null
           }
           emptyMessage={
-            hasFilters
+            hasFilters || search
               ? 'No invoices match these filters.'
               : `No invoices for ${year.name} yet.`
           }
+          page={page}
+          pageCount={pageCount}
+          onPageChange={setPage}
         />
       </CardContent>
 

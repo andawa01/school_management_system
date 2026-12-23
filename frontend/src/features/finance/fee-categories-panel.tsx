@@ -1,10 +1,11 @@
 import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
 import { Plus } from 'lucide-react'
 
-import { api, getErrorMessage } from '@/api/client'
+import { getErrorMessage } from '@/api/client'
+import { pageCountOf } from '@/api/pagination'
 import type { components } from '@/api/schema'
 import { DataTable, type DataTableColumn } from '@/components/data-table'
+import { SearchForm } from '@/components/search-form'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -18,6 +19,7 @@ import { useAuth } from '@/features/auth/use-auth'
 import { formatDateTime } from '@/lib/format'
 
 import { ActiveStatusBadge } from './finance-badges'
+import { usePagedFeeCategories } from './finance-paged-lookups'
 import { FeeCategoryFormDialog } from './fee-dialogs'
 
 type FeeCategory = components['schemas']['FeeCategoryResponse']
@@ -27,15 +29,13 @@ export function FeeCategoriesPanel() {
   const canManage = user?.permissions.includes('finance.fees.manage') ?? false
   const [createOpen, setCreateOpen] = useState(false)
   const [editing, setEditing] = useState<FeeCategory | null>(null)
+  const [searchInput, setSearchInput] = useState('')
+  const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
 
-  const categoriesQuery = useQuery({
-    queryKey: ['finance', 'fee-categories'],
-    queryFn: async () => {
-      const { data } = await api.GET('/api/v1/fee-categories')
-      return data ?? []
-    },
-  })
-  const categories = categoriesQuery.data ?? []
+  const categoriesQuery = usePagedFeeCategories({ search, page })
+  const categories = categoriesQuery.data?.items ?? []
+  const pageCount = pageCountOf(categoriesQuery.data?.total ?? 0)
 
   const columns: DataTableColumn<FeeCategory>[] = [
     {
@@ -87,7 +87,17 @@ export function FeeCategoriesPanel() {
           </CardAction>
         ) : null}
       </CardHeader>
-      <CardContent>
+      <CardContent className="space-y-4">
+        <SearchForm
+          value={searchInput}
+          onChange={setSearchInput}
+          onSubmit={() => {
+            setSearch(searchInput.trim())
+            setPage(1)
+          }}
+          placeholder="Search by name or description"
+          ariaLabel="Search fee categories"
+        />
         <DataTable
           columns={columns}
           rows={categories}
@@ -95,6 +105,9 @@ export function FeeCategoriesPanel() {
           isLoading={categoriesQuery.isLoading}
           error={categoriesQuery.error ? getErrorMessage(categoriesQuery.error) : null}
           emptyMessage="No fee categories yet. Create one to start building fee structures."
+          page={page}
+          pageCount={pageCount}
+          onPageChange={setPage}
         />
       </CardContent>
 

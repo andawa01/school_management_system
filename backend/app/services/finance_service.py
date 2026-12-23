@@ -20,6 +20,8 @@ from app.core.exceptions import (
     ForbiddenError,
     NotFoundError,
 )
+from app.core.pagination import PageParams, fetch_page
+from app.core.search import like_pattern, matches_any
 from app.models.academics import (
     AcademicTerm,
     AcademicYear,
@@ -45,7 +47,7 @@ from app.models.finance import (
     Refund,
     RefundAllocation,
 )
-from app.models.identity import User
+from app.models.identity import Person, User
 from app.models.people import Student
 from app.services import notifications_service
 
@@ -92,19 +94,40 @@ async def get_fee_category(db: AsyncSession, category_id: uuid.UUID) -> FeeCateg
     return category
 
 
+def _matching_student_ids(pattern: str) -> Any:
+    return (
+        select(Student.id)
+        .join(Person, Student.person_id == Person.id)
+        .where(
+            matches_any(
+                pattern,
+                Person.first_name,
+                Person.last_name,
+                Student.admission_number,
+            )
+        )
+    )
+
+
 async def list_fee_categories(
     db: AsyncSession,
     *,
     is_active: bool | None = None,
-) -> list[FeeCategory]:
+    search: str | None = None,
+    page: PageParams | None = None,
+) -> tuple[list[FeeCategory], int]:
     statement = select(FeeCategory)
 
     if is_active is not None:
         statement = statement.where(FeeCategory.is_active == is_active)
 
+    if search:
+        statement = statement.where(
+            matches_any(like_pattern(search), FeeCategory.name, FeeCategory.description)
+        )
+
     statement = statement.order_by(FeeCategory.name)
-    rows = await db.execute(statement)
-    return list(rows.scalars())
+    return await fetch_page(db, statement, page)
 
 
 async def _duplicate_category_name(
@@ -230,7 +253,9 @@ async def list_fee_structures(
     academic_year_id: uuid.UUID | None = None,
     grade_level_id: uuid.UUID | None = None,
     is_active: bool | None = None,
-) -> list[FeeStructure]:
+    search: str | None = None,
+    page: PageParams | None = None,
+) -> tuple[list[FeeStructure], int]:
     statement = select(FeeStructure).options(selectinload(FeeStructure.items))
 
     if academic_year_id is not None:
@@ -242,9 +267,17 @@ async def list_fee_structures(
     if is_active is not None:
         statement = statement.where(FeeStructure.is_active == is_active)
 
+    if search:
+        statement = statement.where(
+            matches_any(
+                like_pattern(search),
+                FeeStructure.name,
+                FeeStructure.description,
+            )
+        )
+
     statement = statement.order_by(FeeStructure.name)
-    rows = await db.execute(statement)
-    return list(rows.scalars())
+    return await fetch_page(db, statement, page)
 
 
 async def _duplicate_structure_name(
@@ -507,7 +540,9 @@ async def list_fee_discounts(
     academic_year_id: uuid.UUID | None = None,
     academic_term_id: uuid.UUID | None = None,
     is_active: bool | None = None,
-) -> list[FeeDiscount]:
+    search: str | None = None,
+    page: PageParams | None = None,
+) -> tuple[list[FeeDiscount], int]:
     statement = select(FeeDiscount)
 
     if student_id is not None:
@@ -522,9 +557,17 @@ async def list_fee_discounts(
     if is_active is not None:
         statement = statement.where(FeeDiscount.is_active == is_active)
 
+    if search:
+        pattern = like_pattern(search)
+        statement = statement.where(
+            or_(
+                func.lower(FeeDiscount.reason).like(pattern),
+                FeeDiscount.student_id.in_(_matching_student_ids(pattern)),
+            )
+        )
+
     statement = statement.order_by(FeeDiscount.created_at.desc())
-    rows = await db.execute(statement)
-    return list(rows.scalars())
+    return await fetch_page(db, statement, page)
 
 
 async def create_fee_discount(
@@ -677,7 +720,9 @@ async def list_invoices(
     academic_year_id: uuid.UUID | None = None,
     academic_term_id: uuid.UUID | None = None,
     status: str | None = None,
-) -> list[Invoice]:
+    search: str | None = None,
+    page: PageParams | None = None,
+) -> tuple[list[Invoice], int]:
     statement = select(Invoice).options(
         selectinload(Invoice.items),
         selectinload(Invoice.adjustments),
@@ -695,9 +740,17 @@ async def list_invoices(
     if status is not None:
         statement = statement.where(Invoice.status == status)
 
+    if search:
+        pattern = like_pattern(search)
+        statement = statement.where(
+            or_(
+                func.lower(Invoice.invoice_number).like(pattern),
+                Invoice.student_id.in_(_matching_student_ids(pattern)),
+            )
+        )
+
     statement = statement.order_by(Invoice.created_at.desc())
-    rows = await db.execute(statement)
-    invoices = list(rows.scalars())
+    invoices, total = await fetch_page(db, statement, page)
 
     changed = False
     for invoice in invoices:
@@ -705,7 +758,7 @@ async def list_invoices(
     if changed:
         await db.flush()
 
-    return invoices
+    return invoices, total
 
 
 async def _student_grade_level_id(
@@ -1096,15 +1149,21 @@ async def list_payment_methods(
     db: AsyncSession,
     *,
     is_active: bool | None = None,
-) -> list[PaymentMethod]:
+    search: str | None = None,
+    page: PageParams | None = None,
+) -> tuple[list[PaymentMethod], int]:
     statement = select(PaymentMethod)
 
     if is_active is not None:
         statement = statement.where(PaymentMethod.is_active == is_active)
 
+    if search:
+        statement = statement.where(
+            matches_any(like_pattern(search), PaymentMethod.name, PaymentMethod.code)
+        )
+
     statement = statement.order_by(PaymentMethod.name)
-    rows = await db.execute(statement)
-    return list(rows.scalars())
+    return await fetch_page(db, statement, page)
 
 
 async def _duplicate_method_code(
@@ -1223,7 +1282,9 @@ async def list_payments(
     student_id: uuid.UUID | None = None,
     status: str | None = None,
     payment_method_id: uuid.UUID | None = None,
-) -> list[Payment]:
+    search: str | None = None,
+    page: PageParams | None = None,
+) -> tuple[list[Payment], int]:
     statement = select(Payment).options(selectinload(Payment.allocations))
 
     if student_id is not None:
@@ -1237,9 +1298,19 @@ async def list_payments(
             Payment.payment_method_id == payment_method_id,
         )
 
+    if search:
+        pattern = like_pattern(search)
+        statement = statement.where(
+            or_(
+                func.lower(Payment.payment_reference).like(pattern),
+                func.lower(Payment.transaction_reference).like(pattern),
+                func.lower(Payment.receipt_number).like(pattern),
+                Payment.student_id.in_(_matching_student_ids(pattern)),
+            )
+        )
+
     statement = statement.order_by(Payment.created_at.desc())
-    rows = await db.execute(statement)
-    return list(rows.scalars())
+    return await fetch_page(db, statement, page)
 
 
 async def _duplicate_payment_reference(
@@ -1541,7 +1612,9 @@ async def list_refunds(
     *,
     payment_id: uuid.UUID | None = None,
     status: str | None = None,
-) -> list[Refund]:
+    search: str | None = None,
+    page: PageParams | None = None,
+) -> tuple[list[Refund], int]:
     statement = select(Refund).options(selectinload(Refund.allocations))
 
     if payment_id is not None:
@@ -1550,9 +1623,17 @@ async def list_refunds(
     if status is not None:
         statement = statement.where(Refund.status == status)
 
+    if search:
+        statement = statement.where(
+            matches_any(
+                like_pattern(search),
+                Refund.refund_reference,
+                Refund.reason,
+            )
+        )
+
     statement = statement.order_by(Refund.created_at.desc())
-    rows = await db.execute(statement)
-    return list(rows.scalars())
+    return await fetch_page(db, statement, page)
 
 
 async def create_refund(
@@ -1761,7 +1842,9 @@ async def list_adjustment_requests(
     payment_id: uuid.UUID | None = None,
     status: str | None = None,
     request_type: str | None = None,
-) -> list[PaymentAdjustmentRequest]:
+    search: str | None = None,
+    page: PageParams | None = None,
+) -> tuple[list[PaymentAdjustmentRequest], int]:
     statement = select(PaymentAdjustmentRequest)
 
     if payment_id is not None:
@@ -1777,9 +1860,13 @@ async def list_adjustment_requests(
             PaymentAdjustmentRequest.request_type == request_type,
         )
 
+    if search:
+        statement = statement.where(
+            func.lower(PaymentAdjustmentRequest.reason).like(like_pattern(search))
+        )
+
     statement = statement.order_by(PaymentAdjustmentRequest.created_at.desc())
-    rows = await db.execute(statement)
-    return list(rows.scalars())
+    return await fetch_page(db, statement, page)
 
 
 async def create_adjustment_request(

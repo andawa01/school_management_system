@@ -11,11 +11,13 @@ import zipfile
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.core.exceptions import BadRequestError, NotFoundError
+from app.core.pagination import PageParams, fetch_page
+from app.core.search import like_pattern, matches_any
 from app.core.storage import get_storage
 from app.models.documents import StaffDocument, StoredFile, StudentDocument
 from app.models.people import Staff, Student
@@ -239,29 +241,69 @@ async def create_staff_document(
 async def list_student_documents(
     db: AsyncSession,
     student_id: uuid.UUID,
-) -> list[StudentDocument]:
+    *,
+    search: str | None = None,
+    page: PageParams | None = None,
+) -> tuple[list[StudentDocument], int]:
     await _ensure_student(db, student_id)
 
-    rows = await db.execute(
+    statement = (
         select(StudentDocument)
         .where(StudentDocument.student_id == student_id)
         .order_by(StudentDocument.created_at.desc())
     )
-    return list(rows.scalars().unique())
+
+    if search:
+        pattern = like_pattern(search)
+        matching_files = select(StoredFile.id).where(
+            func.lower(StoredFile.original_filename).like(pattern)
+        )
+        statement = statement.where(
+            or_(
+                matches_any(
+                    pattern,
+                    StudentDocument.document_type,
+                    StudentDocument.description,
+                ),
+                StudentDocument.stored_file_id.in_(matching_files),
+            )
+        )
+
+    return await fetch_page(db, statement, page)
 
 
 async def list_staff_documents(
     db: AsyncSession,
     staff_id: uuid.UUID,
-) -> list[StaffDocument]:
+    *,
+    search: str | None = None,
+    page: PageParams | None = None,
+) -> tuple[list[StaffDocument], int]:
     await _ensure_staff(db, staff_id)
 
-    rows = await db.execute(
+    statement = (
         select(StaffDocument)
         .where(StaffDocument.staff_id == staff_id)
         .order_by(StaffDocument.created_at.desc())
     )
-    return list(rows.scalars().unique())
+
+    if search:
+        pattern = like_pattern(search)
+        matching_files = select(StoredFile.id).where(
+            func.lower(StoredFile.original_filename).like(pattern)
+        )
+        statement = statement.where(
+            or_(
+                matches_any(
+                    pattern,
+                    StaffDocument.document_type,
+                    StaffDocument.description,
+                ),
+                StaffDocument.stored_file_id.in_(matching_files),
+            )
+        )
+
+    return await fetch_page(db, statement, page)
 
 
 async def get_student_document(

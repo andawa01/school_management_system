@@ -7,9 +7,11 @@ import { toast } from 'sonner'
 import { z } from 'zod'
 
 import { api, getErrorMessage } from '@/api/client'
+import { PAGE_SIZE, pageCountOf, totalFromResponse } from '@/api/pagination'
 import type { components } from '@/api/schema'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { DataTable, type DataTableColumn } from '@/components/data-table'
+import { SearchForm } from '@/components/search-form'
 import { FormField } from '@/components/form-field'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -441,17 +443,32 @@ function TermsSection({ year, canManage }: { year: AcademicYear; canManage: bool
   >(null)
   const [deleteTarget, setDeleteTarget] = useState<AcademicTerm | null>(null)
   const [deleteError, setDeleteError] = useState<string | null>(null)
+  const [searchInput, setSearchInput] = useState('')
+  const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
 
   const termsQuery = useQuery({
-    queryKey: ['academics', 'terms', year.id],
+    queryKey: ['academics', 'terms', year.id, { search, page }],
     queryFn: async () => {
-      const { data } = await api.GET('/api/v1/academic-years/{year_id}/terms', {
-        params: { path: { year_id: year.id } },
-      })
-      return data ?? []
+      const { data, response } = await api.GET(
+        '/api/v1/academic-years/{year_id}/terms',
+        {
+          params: {
+            path: { year_id: year.id },
+            query: {
+              search: search || undefined,
+              page,
+              page_size: PAGE_SIZE,
+            },
+          },
+        },
+      )
+      const rows = data ?? []
+      return { items: rows, total: totalFromResponse(response, rows) }
     },
   })
-  const terms = termsQuery.data ?? []
+  const terms = termsQuery.data?.items ?? []
+  const pageCount = pageCountOf(termsQuery.data?.total ?? 0)
 
   const deleteMutation = useMutation({
     mutationFn: async (term: AcademicTerm) => {
@@ -558,7 +575,17 @@ function TermsSection({ year, canManage }: { year: AcademicYear; canManage: bool
           </CardAction>
         ) : null}
       </CardHeader>
-      <CardContent>
+      <CardContent className="space-y-4">
+        <SearchForm
+          value={searchInput}
+          onChange={setSearchInput}
+          onSubmit={() => {
+            setSearch(searchInput.trim())
+            setPage(1)
+          }}
+          placeholder="Search term names"
+          ariaLabel="Search terms"
+        />
         <DataTable
           columns={columns}
           rows={terms}
@@ -566,6 +593,9 @@ function TermsSection({ year, canManage }: { year: AcademicYear; canManage: bool
           isLoading={termsQuery.isLoading}
           error={termsQuery.error ? getErrorMessage(termsQuery.error) : null}
           emptyMessage="No terms in this academic year yet."
+          page={page}
+          pageCount={pageCount}
+          onPageChange={setPage}
         />
       </CardContent>
 
@@ -621,15 +651,24 @@ export function AcademicYearsTab() {
   >(null)
   const [deleteTarget, setDeleteTarget] = useState<AcademicYear | null>(null)
   const [deleteError, setDeleteError] = useState<string | null>(null)
+  const [searchInput, setSearchInput] = useState('')
+  const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
 
   const yearsQuery = useQuery({
-    queryKey: ['academics', 'years'],
+    queryKey: ['academics', 'years', { search, page }],
     queryFn: async () => {
-      const { data } = await api.GET('/api/v1/academic-years')
-      return data ?? []
+      const { data, response } = await api.GET('/api/v1/academic-years', {
+        params: {
+          query: { search: search || undefined, page, page_size: PAGE_SIZE },
+        },
+      })
+      const rows = data ?? []
+      return { items: rows, total: totalFromResponse(response, rows) }
     },
   })
-  const years = yearsQuery.data ?? []
+  const years = yearsQuery.data?.items ?? []
+  const pageCount = pageCountOf(yearsQuery.data?.total ?? 0)
 
   const selectedYear =
     years.find((year) => year.id === selectedYearId) ??
@@ -784,7 +823,17 @@ export function AcademicYearsTab() {
             </CardAction>
           ) : null}
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-4">
+          <SearchForm
+            value={searchInput}
+            onChange={setSearchInput}
+            onSubmit={() => {
+              setSearch(searchInput.trim())
+              setPage(1)
+            }}
+            placeholder="Search academic years"
+            ariaLabel="Search academic years"
+          />
           <DataTable
             columns={columns}
             rows={years}
@@ -792,6 +841,9 @@ export function AcademicYearsTab() {
             isLoading={yearsQuery.isLoading}
             error={yearsQuery.error ? getErrorMessage(yearsQuery.error) : null}
             emptyMessage="No academic years yet."
+            page={page}
+            pageCount={pageCount}
+            onPageChange={setPage}
           />
           {!canManage ? (
             <p className="mt-3 text-xs text-muted-foreground">

@@ -5,7 +5,9 @@ import { Link } from 'react-router-dom'
 
 import { api, getErrorMessage } from '@/api/client'
 import type { components } from '@/api/schema'
+import { PAGE_SIZE, pageCountOf, totalFromResponse } from '@/api/pagination'
 import { DataTable, type DataTableColumn } from '@/components/data-table'
+import { SearchForm } from '@/components/search-form'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -44,6 +46,9 @@ export function AssessmentsTab({ year }: { year: AcademicYear }) {
   const [classId, setClassId] = useState('')
   const [subjectId, setSubjectId] = useState('')
   const [workflowStatus, setWorkflowStatus] = useState<WorkflowStatus>('')
+  const [searchInput, setSearchInput] = useState('')
+  const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
   const [createOpen, setCreateOpen] = useState(false)
 
   const termsQuery = useYearTerms(year.id)
@@ -55,9 +60,18 @@ export function AssessmentsTab({ year }: { year: AcademicYear }) {
   const subjects = subjectsQuery.data ?? []
 
   const assessmentsQuery = useQuery({
-    queryKey: ['assessments', year.id, termId, classId, subjectId, workflowStatus],
+    queryKey: [
+      'assessments',
+      year.id,
+      termId,
+      classId,
+      subjectId,
+      workflowStatus,
+      search,
+      page,
+    ],
     queryFn: async () => {
-      const { data } = await api.GET('/api/v1/assessments', {
+      const { data, response } = await api.GET('/api/v1/assessments', {
         params: {
           query: {
             academic_year_id: year.id,
@@ -65,13 +79,18 @@ export function AssessmentsTab({ year }: { year: AcademicYear }) {
             class_section_id: classId || undefined,
             subject_id: subjectId || undefined,
             workflow_status: workflowStatus || undefined,
+            search: search || undefined,
+            page,
+            page_size: PAGE_SIZE,
           },
         },
       })
-      return data ?? []
+      const rows = data ?? []
+      return { items: rows, total: totalFromResponse(response, rows) }
     },
   })
-  const assessments = assessmentsQuery.data ?? []
+  const assessments = assessmentsQuery.data?.items ?? []
+  const pageCount = pageCountOf(assessmentsQuery.data?.total ?? 0)
 
   const hasFilters =
     termId !== '' || classId !== '' || subjectId !== '' || workflowStatus !== ''
@@ -175,7 +194,10 @@ export function AssessmentsTab({ year }: { year: AcademicYear }) {
             aria-label="Filter by term"
             className="lg:w-48"
             value={termId}
-            onChange={(event) => setTermId(event.target.value)}
+            onChange={(event) => {
+              setTermId(event.target.value)
+              setPage(1)
+            }}
           >
             <option value="">All terms</option>
             {terms.map((term) => (
@@ -188,7 +210,10 @@ export function AssessmentsTab({ year }: { year: AcademicYear }) {
             aria-label="Filter by class"
             className="lg:w-56"
             value={classId}
-            onChange={(event) => setClassId(event.target.value)}
+            onChange={(event) => {
+              setClassId(event.target.value)
+              setPage(1)
+            }}
           >
             <option value="">All class sections</option>
             {sections.map((section) => (
@@ -201,7 +226,10 @@ export function AssessmentsTab({ year }: { year: AcademicYear }) {
             aria-label="Filter by subject"
             className="lg:w-56"
             value={subjectId}
-            onChange={(event) => setSubjectId(event.target.value)}
+            onChange={(event) => {
+              setSubjectId(event.target.value)
+              setPage(1)
+            }}
           >
             <option value="">All subjects</option>
             {subjects.map((subject) => (
@@ -214,9 +242,10 @@ export function AssessmentsTab({ year }: { year: AcademicYear }) {
             aria-label="Filter by workflow status"
             className="lg:w-44"
             value={workflowStatus}
-            onChange={(event) =>
+            onChange={(event) => {
               setWorkflowStatus(event.target.value as WorkflowStatus)
-            }
+              setPage(1)
+            }}
           >
             <option value="">All statuses</option>
             <option value="NOT_SUBMITTED">Not submitted</option>
@@ -234,12 +263,26 @@ export function AssessmentsTab({ year }: { year: AcademicYear }) {
                 setClassId('')
                 setSubjectId('')
                 setWorkflowStatus('')
+                setSearchInput('')
+                setSearch('')
+                setPage(1)
               }}
             >
               Clear filters
             </Button>
           ) : null}
         </div>
+
+        <SearchForm
+          value={searchInput}
+          onChange={setSearchInput}
+          onSubmit={() => {
+            setSearch(searchInput.trim())
+            setPage(1)
+          }}
+          placeholder="Search by title, subject or class"
+          ariaLabel="Search assessments"
+        />
 
         <DataTable
           columns={columns}
@@ -258,10 +301,13 @@ export function AssessmentsTab({ year }: { year: AcademicYear }) {
                 : null
           }
           emptyMessage={
-            hasFilters
+            hasFilters || search
               ? 'No assessments match these filters.'
               : 'No assessments yet. Create one to start entering marks.'
           }
+          page={page}
+          pageCount={pageCount}
+          onPageChange={setPage}
         />
       </CardContent>
 
