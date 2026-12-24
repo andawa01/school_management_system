@@ -35,7 +35,14 @@ export function usePagedFeeStructures(
 ) {
   const { yearId, search, page = 1 } = filters
   return useQuery({
-    queryKey: ['finance', 'fee-structures', 'paged', yearId ?? 'all', search ?? '', page],
+    queryKey: [
+      'finance',
+      'fee-structures',
+      'paged',
+      yearId ?? 'all',
+      search ?? '',
+      page,
+    ],
     queryFn: async () => {
       const { data, response } = await api.GET('/api/v1/fee-structures', {
         params: {
@@ -199,7 +206,12 @@ export function usePagedPaymentMethods(
 }
 
 export function usePagedRefunds(
-  filters: { paymentId?: string; status?: RefundStatus; search?: string; page?: number } = {},
+  filters: {
+    paymentId?: string
+    status?: RefundStatus
+    search?: string
+    page?: number
+  } = {},
   enabled = true,
 ) {
   const { paymentId, status, search, page = 1 } = filters

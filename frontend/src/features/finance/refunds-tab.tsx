@@ -8,10 +8,7 @@ import type { components } from '@/api/schema'
 import { PAGE_SIZE, pageCountOf } from '@/api/pagination'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { PageHeader } from '@/components/page-header'
-import {
-  DataTable,
-  type SharedDataTableColumn,
-} from '@/components/shared/DataTable'
+import { DataTable, type SharedDataTableColumn } from '@/components/shared/DataTable'
 import { RowActions } from '@/components/shared/RowActions'
 import { StatusBadge } from '@/components/shared/StatusBadge'
 import { useAuth } from '@/features/auth/use-auth'

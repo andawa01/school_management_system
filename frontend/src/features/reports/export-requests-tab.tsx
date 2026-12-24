@@ -23,8 +23,9 @@ import { ReportExportDialog } from './report-export-dialog'
 import { useReportExports } from './report-lookups'
 import { exportFilename, reportTypeLabel } from './report-rules'
 
-type ReportExport =
-  NonNullable<ReturnType<typeof useReportExports>['data']>['items'][number]
+type ReportExport = NonNullable<
+  ReturnType<typeof useReportExports>['data']
+>['items'][number]
 
 function isExpired(row: ReportExport): boolean {
   return Boolean(row.expires_at && new Date(row.expires_at).getTime() <= Date.now())

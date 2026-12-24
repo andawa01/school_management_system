@@ -123,7 +123,10 @@ export function DataTable<T>({
   const setSearchText = onSearchChange ?? setInternalSearch
   const hasSearch = searchPlaceholder !== undefined
   const hasToolbar =
-    hasSearch || filters.length > 0 || Boolean(extraFilterButton) || Boolean(primaryAction)
+    hasSearch ||
+    filters.length > 0 ||
+    Boolean(extraFilterButton) ||
+    Boolean(primaryAction)
 
   const FilterIcon = extraFilterButton?.icon ?? Filter
   const ActionIcon = primaryAction?.icon ?? Plus
@@ -263,7 +266,9 @@ export function DataTable<T>({
                           <Skeleton
                             className={cn(
                               'h-4 max-w-full',
-                              skeletonWidths[(rowIndex + columnIndex) % skeletonWidths.length],
+                              skeletonWidths[
+                                (rowIndex + columnIndex) % skeletonWidths.length
+                              ],
                               column.align === 'right' ? 'ml-auto' : '',
                             )}
                           />
@@ -320,7 +325,10 @@ export function DataTable<T>({
               <span className="font-semibold text-slate-700">
                 {start}–{end}
               </span>{' '}
-              of <span className="font-semibold text-slate-700">{pagination.totalItems}</span>{' '}
+              of{' '}
+              <span className="font-semibold text-slate-700">
+                {pagination.totalItems}
+              </span>{' '}
               {pagination.itemLabel}
             </p>
             <nav aria-label="Pagination" className="flex flex-wrap items-center gap-1">
@@ -333,31 +341,30 @@ export function DataTable<T>({
               >
                 <ChevronLeft className="h-4 w-4" aria-hidden="true" />
               </button>
-              {pageList(pagination.page, Math.max(1, pagination.totalPages)).map((item, index) =>
-                item === 'ellipsis' ? (
-                  <span
-                    key={`ellipsis-${index}`}
-                    className="px-1.5 text-slate-400"
-                    aria-hidden="true"
-                  >
-                    ...
-                  </span>
-                ) : (
-                  <button
-                    key={item}
-                    type="button"
-                    aria-current={item === pagination.page ? 'page' : undefined}
-                    onClick={() => pagination.onPageChange(item)}
-                    className={cn(
-                      iconButtonClass,
-                      item === pagination.page
-                        ? accent.activeBg
-                        : accent.hover,
-                    )}
-                  >
-                    {item}
-                  </button>
-                ),
+              {pageList(pagination.page, Math.max(1, pagination.totalPages)).map(
+                (item, index) =>
+                  item === 'ellipsis' ? (
+                    <span
+                      key={`ellipsis-${index}`}
+                      className="px-1.5 text-slate-400"
+                      aria-hidden="true"
+                    >
+                      ...
+                    </span>
+                  ) : (
+                    <button
+                      key={item}
+                      type="button"
+                      aria-current={item === pagination.page ? 'page' : undefined}
+                      onClick={() => pagination.onPageChange(item)}
+                      className={cn(
+                        iconButtonClass,
+                        item === pagination.page ? accent.activeBg : accent.hover,
+                      )}
+                    >
+                      {item}
+                    </button>
+                  ),
               )}
               <button
                 type="button"

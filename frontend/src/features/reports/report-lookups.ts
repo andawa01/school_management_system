@@ -153,9 +153,7 @@ export function useStaffReport(filters: StaffReportFilters) {
   })
 }
 
-export function useReportExports(
-  filters: { search?: string; page?: number } = {},
-) {
+export function useReportExports(filters: { search?: string; page?: number } = {}) {
   const { search, page = 1 } = filters
   return useQuery({
     queryKey: ['reports', 'exports', search ?? '', page],

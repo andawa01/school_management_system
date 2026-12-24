@@ -77,13 +77,7 @@ export function useAnnouncements(
 ) {
   const { status, search, page = 1 } = filters
   return useQuery({
-    queryKey: [
-      'communications',
-      'announcements',
-      status ?? 'all',
-      search ?? '',
-      page,
-    ],
+    queryKey: ['communications', 'announcements', status ?? 'all', search ?? '', page],
     queryFn: async () => {
       const { data, response } = await api.GET('/api/v1/announcements', {
         params: {

@@ -358,9 +358,7 @@ export function SubjectsTab() {
           getRowId={(subject) => subject.id}
           isLoading={subjectsQuery.isLoading}
           error={subjectsQuery.error ? getErrorMessage(subjectsQuery.error) : null}
-          emptyMessage={
-            search ? 'No subjects match this search.' : 'No subjects yet.'
-          }
+          emptyMessage={search ? 'No subjects match this search.' : 'No subjects yet.'}
           page={page}
           pageCount={pageCount}
           onPageChange={setPage}

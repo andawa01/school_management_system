@@ -515,25 +515,25 @@ export function AssessmentDetailPage() {
             <p className="text-sm text-muted-foreground">Loading results...</p>
           ) : (
             <div className="space-y-4">
-            <SearchForm
-              value={searchInput}
-              onChange={setSearchInput}
-              onSubmit={() => {
-                setSearch(searchInput.trim())
-                setPage(1)
-              }}
-              placeholder="Search by student name or number"
-              ariaLabel="Search assessment results"
-            />
-            <DataTable
-              columns={columns}
-              rows={results}
-              getRowId={(result) => result.id}
-              emptyMessage="No marks have been entered for this assessment yet."
-              page={page}
-              pageCount={pageCount}
-              onPageChange={setPage}
-            />
+              <SearchForm
+                value={searchInput}
+                onChange={setSearchInput}
+                onSubmit={() => {
+                  setSearch(searchInput.trim())
+                  setPage(1)
+                }}
+                placeholder="Search by student name or number"
+                ariaLabel="Search assessment results"
+              />
+              <DataTable
+                columns={columns}
+                rows={results}
+                getRowId={(result) => result.id}
+                emptyMessage="No marks have been entered for this assessment yet."
+                page={page}
+                pageCount={pageCount}
+                onPageChange={setPage}
+              />
             </div>
           )}
         </CardContent>
