@@ -177,7 +177,10 @@ function FeeBarLabel(props: {
 export function DashboardPage() {
   const { user } = useAuth()
   const namePart = user?.email?.split('@')[0]?.split(/[._-]/)[0] ?? ''
-  const firstName = namePart ? namePart[0].toUpperCase() + namePart.slice(1) : 'Evans'
+  const firstName =
+    user?.person?.first_name ||
+    user?.full_name?.trim().split(/\s+/)[0] ||
+    (namePart ? namePart[0].toUpperCase() + namePart.slice(1) : '')
   const today = new Date().toLocaleDateString('en-GB', {
     weekday: 'short',
     day: '2-digit',
@@ -191,7 +194,7 @@ export function DashboardPage() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-            Good morning, {firstName}!
+            {firstName ? `Good morning, ${firstName}!` : 'Good morning!'}
           </h1>
           <p className="mt-0.5 text-sm text-slate-500">
             Here&apos;s what&apos;s happening at Pinecrest Academy today.

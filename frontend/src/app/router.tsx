@@ -34,6 +34,7 @@ import {
   DocumentsPage,
   ReportsPage,
   SettingsPage,
+  ProfilePage,
   NotFoundPage,
 } from '@/app/lazy-pages'
 
@@ -224,6 +225,11 @@ export const router = createBrowserRouter([
                 path: 'settings',
                 element: page(<SettingsPage />),
                 handle: { crumb: 'Settings' },
+              },
+              {
+                path: 'profile',
+                element: page(<ProfilePage />),
+                handle: { crumb: 'My profile' },
               },
               {
                 path: '*',

@@ -66,6 +66,13 @@ class Settings(BaseSettings):
     # Password reset
     PASSWORD_RESET_TOKEN_EXPIRE_MINUTES: int = 30
 
+    # Transactional email (Resend).
+    # Without RESEND_API_KEY, reset links are written to the log in DEBUG.
+    RESEND_API_KEY: str | None = None
+    EMAIL_FROM: str = "Pinecrest Academy <onboarding@resend.dev>"
+    EMAIL_TIMEOUT_SECONDS: float = 10.0
+    FRONTEND_URL: str = "http://localhost:5173"
+
     # Private object storage (S3-compatible).
     # STORAGE_BACKEND: "auto", "s3" or "memory".
     # "auto" uses S3 when a bucket and keys are set, otherwise memory.
@@ -154,6 +161,23 @@ class Settings(BaseSettings):
 
         if self.DEBUG:
             errors.append("DEBUG must be false in production.")
+
+        if (
+            not self.FRONTEND_URL.startswith("https://")
+            or "localhost" in self.FRONTEND_URL
+            or "127.0.0.1" in self.FRONTEND_URL
+        ):
+            errors.append(
+                "FRONTEND_URL must be an explicit https:// address in production."
+            )
+
+        if not self.RESEND_API_KEY:
+            errors.append("RESEND_API_KEY is required in production.")
+
+        if not self.EMAIL_FROM or "onboarding@resend.dev" in self.EMAIL_FROM:
+            errors.append(
+                "EMAIL_FROM must use a verified sender address in production."
+            )
 
         if not self.COOKIE_SECURE:
             errors.append("COOKIE_SECURE must be true in production.")

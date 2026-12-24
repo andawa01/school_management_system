@@ -13,22 +13,34 @@ from app.core.cookies import clear_auth_cookies, set_auth_cookies
 from app.core.database import get_db
 from app.core.exceptions import NotFoundError, UnauthorizedError
 from app.core.tokens import create_access_token
-from app.models.identity import User
+from app.models.identity import Person, User
 from app.models.security import UserSession
 from app.schemas.auth import (
     LoginRequest,
     LoginResponse,
     MessageResponse,
     SessionResponse,
+    UserPersonResponse,
+    UserProfileUpdate,
     UserResponse,
 )
-from app.services import audit_service, auth_service, session_service
+from app.services import (
+    audit_service,
+    auth_service,
+    identity_service,
+    session_service,
+)
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
 async def build_user_response(db: AsyncSession, user: User) -> UserResponse:
     roles, permissions = await auth_service.user_roles_and_permissions(db, user.id)
+    person = await db.get(Person, user.person_id) if user.person_id else None
+    full_name = None
+    if person is not None:
+        name_parts = [person.first_name, person.middle_name, person.last_name]
+        full_name = " ".join(part for part in name_parts if part) or None
 
     return UserResponse(
         id=user.id,
@@ -36,6 +48,12 @@ async def build_user_response(db: AsyncSession, user: User) -> UserResponse:
         is_active=user.is_active,
         roles=roles,
         permissions=permissions,
+        person_id=user.person_id,
+        full_name=full_name,
+        person=(
+            UserPersonResponse.model_validate(person) if person is not None else None
+        ),
+        last_login_at=user.last_login_at,
     )
 
 
@@ -197,6 +215,48 @@ async def me(
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> UserResponse:
     """Return the signed-in user, with roles and permissions."""
+
+    return await build_user_response(db, context.user)
+
+
+@router.patch("/me", response_model=UserResponse)
+async def update_me(
+    payload: UserProfileUpdate,
+    request: Request,
+    context: Annotated[AuthContext, Depends(get_auth_context)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> UserResponse:
+    """Update the signed-in user's linked person details."""
+
+    data = payload.model_dump(exclude_unset=True)
+    person_fields = {
+        key: data[key] for key in identity_service.PERSON_FIELDS if key in data
+    }
+
+    if not person_fields:
+        return await build_user_response(db, context.user)
+
+    person = await identity_service.get_user_person(db, context.user)
+    before = identity_service.person_snapshot(person)
+
+    person = await identity_service.update_own_profile(
+        db,
+        context.user,
+        person_fields=person_fields,
+    )
+
+    await audit_service.record_event(
+        db,
+        action=audit_service.USER_PROFILE_UPDATED,
+        entity_type=audit_service.ENTITY_USER,
+        entity_id=context.user.id,
+        actor=context.user,
+        ip_address=request.client.host if request.client else None,
+        user_agent=request.headers.get("user-agent"),
+        before=before,
+        after=identity_service.person_snapshot(person),
+    )
+    await db.commit()
 
     return await build_user_response(db, context.user)
 

@@ -121,6 +121,11 @@ export const SettingsPage = lazy(() =>
     default: m.SettingsPage,
   })),
 )
+export const ProfilePage = lazy(() =>
+  import('@/features/profile/profile-page').then((m) => ({
+    default: m.ProfilePage,
+  })),
+)
 export const NotFoundPage = lazy(() =>
   import('@/routes/not-found').then((m) => ({ default: m.NotFoundPage })),
 )

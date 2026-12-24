@@ -1,21 +1,22 @@
 """Password reset by email token."""
 
-import logging
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.config import settings
 from app.core.database import get_db
 from app.schemas.auth import (
     MessageResponse,
     PasswordResetConfirm,
     PasswordResetRequest,
 )
-from app.services import audit_service, identity_service, password_reset_service
-
-logger = logging.getLogger(__name__)
+from app.services import (
+    audit_service,
+    email_service,
+    identity_service,
+    password_reset_service,
+)
 
 router = APIRouter(prefix="/auth/password-reset", tags=["auth"])
 
@@ -30,10 +31,10 @@ async def request_password_reset(
     request: Request,
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> MessageResponse:
-    """Create a reset token. The answer is the same for every email.
+    """Create a reset token and email the reset link.
 
-    There is no mail service yet. In development the token is written to
-    the log, so the flow can be tested.
+    The answer is the same for every email. When no email provider is set,
+    development writes the reset link to the log.
     """
 
     user = await identity_service.find_user_by_email(db, payload.email)
@@ -50,11 +51,10 @@ async def request_password_reset(
         )
         await db.commit()
 
-        if settings.DEBUG:
-            logger.info(
-                "password_reset_token_created",
-                extra={"user_id": str(user.id), "token": raw_token},
-            )
+        await email_service.send_password_reset_email(
+            to_email=user.email,
+            raw_token=raw_token,
+        )
 
     return MessageResponse(status="accepted")
 
