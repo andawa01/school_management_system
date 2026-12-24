@@ -3,11 +3,12 @@
 from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Request, status
+from fastapi import APIRouter, Depends, Query, Request, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import AuthContext, require_permission
 from app.core.database import get_db
+from app.core.pagination import Page, set_total_header
 from app.models.people import Guardian
 from app.schemas.guardians import (
     GuardianCreate,
@@ -56,11 +57,22 @@ def _guardian_snapshot(guardian: Guardian) -> dict[str, Any]:
 async def list_guardians(
     context: ReadPeople,
     db: Annotated[AsyncSession, Depends(get_db)],
+    response: Response,
+    page: Page,
     search: str | None = Query(default=None),
 ) -> list[GuardianResponse]:
-    """List guardians. Search by name or phone."""
+    """List guardians. Search by name or phone.
 
-    rows = await guardians_service.list_guardians(db, search=search)
+    Send page and page_size for one page. Omit both for the full list.
+    The X-Total-Count header is the number of matching guardians.
+    """
+
+    rows, total = await guardians_service.list_guardians(
+        db,
+        search=search,
+        page=page,
+    )
+    set_total_header(response, total)
     return [GuardianResponse.model_validate(row) for row in rows]
 
 

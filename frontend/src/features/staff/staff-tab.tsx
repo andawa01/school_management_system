@@ -4,6 +4,7 @@ import { Pencil, Plus } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
 import { api, getErrorMessage } from '@/api/client'
+import { PAGE_SIZE, pageCountOf, totalFromResponse } from '@/api/pagination'
 import type { components } from '@/api/schema'
 import { DataTable, type DataTableColumn } from '@/components/data-table'
 import { Button } from '@/components/ui/button'
@@ -30,6 +31,7 @@ export function StaffTab({ canManage }: { canManage: boolean }) {
   const [search, setSearch] = useState('')
   const [departmentId, setDepartmentId] = useState('')
   const [employmentStatus, setEmploymentStatus] = useState('')
+  const [page, setPage] = useState(1)
   const [dialog, setDialog] = useState<
     { mode: 'create' } | { mode: 'edit'; staff: Staff } | null
   >(null)
@@ -44,21 +46,25 @@ export function StaffTab({ canManage }: { canManage: boolean }) {
   const departments = departmentsQuery.data ?? []
 
   const staffQuery = useQuery({
-    queryKey: ['staff', { search, departmentId, employmentStatus }],
+    queryKey: ['staff', { search, departmentId, employmentStatus, page }],
     queryFn: async () => {
-      const { data } = await api.GET('/api/v1/staff', {
+      const { data, response } = await api.GET('/api/v1/staff', {
         params: {
           query: {
             search: search || undefined,
             department_id: departmentId || undefined,
             employment_status: employmentStatus || undefined,
+            page,
+            page_size: PAGE_SIZE,
           },
         },
       })
-      return data ?? []
+      const rows = data ?? []
+      return { items: rows, total: totalFromResponse(response, rows) }
     },
   })
-  const staff = staffQuery.data ?? []
+  const staff = staffQuery.data?.items ?? []
+  const pageCount = pageCountOf(staffQuery.data?.total ?? 0)
 
   const hasFilters = search !== '' || departmentId !== '' || employmentStatus !== ''
 
@@ -152,6 +158,7 @@ export function StaffTab({ canManage }: { canManage: boolean }) {
             onSubmit={(event) => {
               event.preventDefault()
               setSearch(searchInput.trim())
+              setPage(1)
             }}
           >
             <Input
@@ -168,7 +175,10 @@ export function StaffTab({ canManage }: { canManage: boolean }) {
             aria-label="Filter by department"
             className="sm:w-48"
             value={departmentId}
-            onChange={(event) => setDepartmentId(event.target.value)}
+            onChange={(event) => {
+              setDepartmentId(event.target.value)
+              setPage(1)
+            }}
           >
             <option value="">All departments</option>
             {departments.map((department) => (
@@ -181,7 +191,10 @@ export function StaffTab({ canManage }: { canManage: boolean }) {
             aria-label="Filter by employment status"
             className="sm:w-44"
             value={employmentStatus}
-            onChange={(event) => setEmploymentStatus(event.target.value)}
+            onChange={(event) => {
+              setEmploymentStatus(event.target.value)
+              setPage(1)
+            }}
           >
             <option value="">All statuses</option>
             <option value="ACTIVE">Active</option>
@@ -198,6 +211,7 @@ export function StaffTab({ canManage }: { canManage: boolean }) {
                 setSearch('')
                 setDepartmentId('')
                 setEmploymentStatus('')
+                setPage(1)
               }}
             >
               Clear filters
@@ -214,6 +228,9 @@ export function StaffTab({ canManage }: { canManage: boolean }) {
           emptyMessage={
             hasFilters ? 'No staff match these filters.' : 'No staff records yet.'
           }
+          page={page}
+          pageCount={pageCount}
+          onPageChange={setPage}
         />
       </CardContent>
 

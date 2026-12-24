@@ -7,9 +7,11 @@ import { toast } from 'sonner'
 import { z } from 'zod'
 
 import { api, getErrorMessage } from '@/api/client'
+import { PAGE_SIZE, pageCountOf, totalFromResponse } from '@/api/pagination'
 import type { components } from '@/api/schema'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { DataTable, type DataTableColumn } from '@/components/data-table'
+import { SearchForm } from '@/components/search-form'
 import { FormField } from '@/components/form-field'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -257,6 +259,9 @@ export function ClassSectionsTab() {
   const canManage = user?.permissions.includes('settings.manage') ?? false
 
   const [gradeFilter, setGradeFilter] = useState('all')
+  const [searchInput, setSearchInput] = useState('')
+  const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
   const [dialog, setDialog] = useState<
     { mode: 'create' } | { mode: 'edit'; section: ClassSection } | null
   >(null)
@@ -273,19 +278,26 @@ export function ClassSectionsTab() {
   const grades = gradesQuery.data ?? []
 
   const sectionsQuery = useQuery({
-    queryKey: ['academics', 'class-sections'],
+    queryKey: ['academics', 'class-sections', { gradeFilter, search, page }],
     queryFn: async () => {
-      const { data } = await api.GET('/api/v1/class-sections')
-      return data ?? []
+      const { data, response } = await api.GET('/api/v1/class-sections', {
+        params: {
+          query: {
+            grade_level_id: gradeFilter === 'all' ? undefined : gradeFilter,
+            search: search || undefined,
+            page,
+            page_size: PAGE_SIZE,
+          },
+        },
+      })
+      const rows = data ?? []
+      return { items: rows, total: totalFromResponse(response, rows) }
     },
   })
-  const sections = sectionsQuery.data ?? []
+  const sections = sectionsQuery.data?.items ?? []
+  const pageCount = pageCountOf(sectionsQuery.data?.total ?? 0)
 
   const gradeNames = new Map(grades.map((grade) => [grade.id, grade.name]))
-  const visibleSections =
-    gradeFilter === 'all'
-      ? sections
-      : sections.filter((section) => section.grade_level_id === gradeFilter)
 
   const deleteMutation = useMutation({
     mutationFn: async (section: ClassSection) => {
@@ -404,7 +416,10 @@ export function ClassSectionsTab() {
             <Select
               id="section-grade-filter"
               value={gradeFilter}
-              onChange={(event) => setGradeFilter(event.target.value)}
+              onChange={(event) => {
+                setGradeFilter(event.target.value)
+                setPage(1)
+              }}
               className="w-56"
             >
               <option value="all">All grade levels</option>
@@ -417,13 +432,31 @@ export function ClassSectionsTab() {
           </div>
         ) : null}
 
+        <SearchForm
+          value={searchInput}
+          onChange={setSearchInput}
+          onSubmit={() => {
+            setSearch(searchInput.trim())
+            setPage(1)
+          }}
+          placeholder="Search by code or name"
+          ariaLabel="Search class sections"
+        />
+
         <DataTable
           columns={columns}
-          rows={visibleSections}
+          rows={sections}
           getRowId={(section) => section.id}
           isLoading={sectionsQuery.isLoading || gradesQuery.isLoading}
           error={sectionsQuery.error ? getErrorMessage(sectionsQuery.error) : null}
-          emptyMessage="No class sections yet."
+          emptyMessage={
+            search || gradeFilter !== 'all'
+              ? 'No class sections match these filters.'
+              : 'No class sections yet.'
+          }
+          page={page}
+          pageCount={pageCount}
+          onPageChange={setPage}
         />
         {!canManage ? (
           <p className="text-xs text-muted-foreground">

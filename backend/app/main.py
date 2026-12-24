@@ -48,6 +48,8 @@ def create_app() -> FastAPI:
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
+        # The client reads the total row count for paged lists.
+        expose_headers=["X-Total-Count"],
     )
 
     register_exception_handlers(application)

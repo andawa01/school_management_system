@@ -9,10 +9,11 @@ import uuid
 from datetime import date
 from typing import Any
 
-from sqlalchemy import func, inspect, select, update
+from sqlalchemy import func, inspect, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import BadRequestError, ConflictError, NotFoundError
+from app.core.pagination import PageParams, fetch_page
 from app.models.academics import (
     AcademicTerm,
     AcademicYear,
@@ -55,14 +56,23 @@ async def _duplicate(
 # --- Academic years ----------------------------------------------------
 
 
-async def list_academic_years(db: AsyncSession) -> list[AcademicYear]:
-    rows = await db.execute(
-        select(AcademicYear).order_by(
-            AcademicYear.start_date.desc(),
-            AcademicYear.name,
-        )
+async def list_academic_years(
+    db: AsyncSession,
+    *,
+    search: str | None = None,
+    page: PageParams | None = None,
+) -> tuple[list[AcademicYear], int]:
+    statement = select(AcademicYear)
+
+    if search:
+        pattern = f"%{search.strip().lower()}%"
+        statement = statement.where(func.lower(AcademicYear.name).like(pattern))
+
+    statement = statement.order_by(
+        AcademicYear.start_date.desc(),
+        AcademicYear.name,
     )
-    return list(rows.scalars())
+    return await fetch_page(db, statement, page)
 
 
 async def get_academic_year(db: AsyncSession, year_id: uuid.UUID) -> AcademicYear:
@@ -217,15 +227,23 @@ async def delete_academic_year(db: AsyncSession, year_id: uuid.UUID) -> Academic
 # --- Academic terms ----------------------------------------------------
 
 
-async def list_terms(db: AsyncSession, year_id: uuid.UUID) -> list[AcademicTerm]:
+async def list_terms(
+    db: AsyncSession,
+    year_id: uuid.UUID,
+    *,
+    search: str | None = None,
+    page: PageParams | None = None,
+) -> tuple[list[AcademicTerm], int]:
     await get_academic_year(db, year_id)
 
-    rows = await db.execute(
-        select(AcademicTerm)
-        .where(AcademicTerm.academic_year_id == year_id)
-        .order_by(AcademicTerm.term_number)
-    )
-    return list(rows.scalars())
+    statement = select(AcademicTerm).where(AcademicTerm.academic_year_id == year_id)
+
+    if search:
+        pattern = f"%{search.strip().lower()}%"
+        statement = statement.where(func.lower(AcademicTerm.name).like(pattern))
+
+    statement = statement.order_by(AcademicTerm.term_number)
+    return await fetch_page(db, statement, page)
 
 
 async def get_term(db: AsyncSession, term_id: uuid.UUID) -> AcademicTerm:
@@ -380,9 +398,25 @@ async def delete_term(db: AsyncSession, term_id: uuid.UUID) -> AcademicTerm:
 # --- Grade levels ------------------------------------------------------
 
 
-async def list_grade_levels(db: AsyncSession) -> list[GradeLevel]:
-    rows = await db.execute(select(GradeLevel).order_by(GradeLevel.sequence))
-    return list(rows.scalars())
+async def list_grade_levels(
+    db: AsyncSession,
+    *,
+    search: str | None = None,
+    page: PageParams | None = None,
+) -> tuple[list[GradeLevel], int]:
+    statement = select(GradeLevel)
+
+    if search:
+        pattern = f"%{search.strip().lower()}%"
+        statement = statement.where(
+            or_(
+                func.lower(GradeLevel.name).like(pattern),
+                func.lower(GradeLevel.code).like(pattern),
+            )
+        )
+
+    statement = statement.order_by(GradeLevel.sequence)
+    return await fetch_page(db, statement, page)
 
 
 async def get_grade_level(db: AsyncSession, grade_id: uuid.UUID) -> GradeLevel:
@@ -533,14 +567,25 @@ async def list_class_sections(
     db: AsyncSession,
     *,
     grade_level_id: uuid.UUID | None = None,
-) -> list[ClassSection]:
-    statement = select(ClassSection).order_by(ClassSection.code)
+    search: str | None = None,
+    page: PageParams | None = None,
+) -> tuple[list[ClassSection], int]:
+    statement = select(ClassSection)
 
     if grade_level_id is not None:
         statement = statement.where(ClassSection.grade_level_id == grade_level_id)
 
-    rows = await db.execute(statement)
-    return list(rows.scalars())
+    if search:
+        pattern = f"%{search.strip().lower()}%"
+        statement = statement.where(
+            or_(
+                func.lower(ClassSection.code).like(pattern),
+                func.lower(ClassSection.name).like(pattern),
+            )
+        )
+
+    statement = statement.order_by(ClassSection.code)
+    return await fetch_page(db, statement, page)
 
 
 async def get_class_section(
@@ -656,9 +701,26 @@ async def delete_class_section(
 # --- Subjects ----------------------------------------------------------
 
 
-async def list_subjects(db: AsyncSession) -> list[Subject]:
-    rows = await db.execute(select(Subject).order_by(Subject.code))
-    return list(rows.scalars())
+async def list_subjects(
+    db: AsyncSession,
+    *,
+    search: str | None = None,
+    page: PageParams | None = None,
+) -> tuple[list[Subject], int]:
+    statement = select(Subject)
+
+    if search:
+        pattern = f"%{search.strip().lower()}%"
+        statement = statement.where(
+            or_(
+                func.lower(Subject.code).like(pattern),
+                func.lower(Subject.name).like(pattern),
+                func.lower(Subject.description).like(pattern),
+            )
+        )
+
+    statement = statement.order_by(Subject.code)
+    return await fetch_page(db, statement, page)
 
 
 async def get_subject(db: AsyncSession, subject_id: uuid.UUID) -> Subject:
@@ -743,9 +805,20 @@ async def delete_subject(db: AsyncSession, subject_id: uuid.UUID) -> Subject:
 # --- Rooms -------------------------------------------------------------
 
 
-async def list_rooms(db: AsyncSession) -> list[Room]:
-    rows = await db.execute(select(Room).order_by(Room.name))
-    return list(rows.scalars())
+async def list_rooms(
+    db: AsyncSession,
+    *,
+    search: str | None = None,
+    page: PageParams | None = None,
+) -> tuple[list[Room], int]:
+    statement = select(Room)
+
+    if search:
+        pattern = f"%{search.strip().lower()}%"
+        statement = statement.where(func.lower(Room.name).like(pattern))
+
+    statement = statement.order_by(Room.name)
+    return await fetch_page(db, statement, page)
 
 
 async def get_room(db: AsyncSession, room_id: uuid.UUID) -> Room:

@@ -4,12 +4,13 @@ from datetime import date
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Request, status
+from fastapi import APIRouter, Depends, Query, Request, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import AuthContext, require_permission
 from app.core.database import get_db
 from app.core.exceptions import ForbiddenError
+from app.core.pagination import Page, set_total_header
 from app.models.attendance import AttendanceSession
 from app.models.people import Staff
 from app.schemas.attendance import (
@@ -162,6 +163,8 @@ async def _require_read_access(
 async def list_sessions(
     context: ReadAttendance,
     db: Annotated[AsyncSession, Depends(get_db)],
+    response: Response,
+    page: Page,
     academic_year_id: Annotated[UUID | None, Query()] = None,
     academic_term_id: Annotated[UUID | None, Query()] = None,
     class_section_id: Annotated[UUID | None, Query()] = None,
@@ -172,8 +175,9 @@ async def list_sessions(
         Literal["OPEN", "SUBMITTED", "LOCKED"] | None,
         Query(alias="status"),
     ] = None,
+    search: Annotated[str | None, Query()] = None,
 ) -> list[AttendanceSessionResponse]:
-    """List attendance sessions, newest first."""
+    """List attendance sessions, newest first. Search by class code or name."""
 
     allowed_class_ids: set[UUID] | None = None
 
@@ -192,7 +196,7 @@ async def list_sessions(
 
         allowed_class_ids = allowed
 
-    rows = await attendance_service.list_sessions(
+    rows, total = await attendance_service.list_sessions(
         db,
         academic_year_id=academic_year_id,
         academic_term_id=academic_term_id,
@@ -201,8 +205,11 @@ async def list_sessions(
         from_date=from_date,
         to_date=to_date,
         status=status_filter,
+        search=search,
         allowed_class_ids=allowed_class_ids,
+        page=page,
     )
+    set_total_header(response, total)
     return [AttendanceSessionResponse.model_validate(row) for row in rows]
 
 
@@ -413,27 +420,36 @@ async def record_attendance(
 async def list_correction_requests(
     context: ReadAttendance,
     db: Annotated[AsyncSession, Depends(get_db)],
+    response: Response,
+    page: Page,
     status_filter: Annotated[
         Literal["PENDING", "APPROVED", "REJECTED"] | None,
         Query(alias="status"),
     ] = None,
     attendance_record_id: Annotated[UUID | None, Query()] = None,
     session_id: Annotated[UUID | None, Query()] = None,
+    search: Annotated[str | None, Query()] = None,
 ) -> list[AttendanceCorrectionResponse]:
-    """List correction requests. Teachers only see their own requests."""
+    """List correction requests. Teachers only see their own requests.
+
+    Search the reason and the proposed remarks.
+    """
 
     requested_by_user_id: UUID | None = None
 
     if not _can_view_all(context):
         requested_by_user_id = context.user.id
 
-    rows = await attendance_service.list_correction_requests(
+    rows, total = await attendance_service.list_correction_requests(
         db,
         status=status_filter,
         attendance_record_id=attendance_record_id,
         session_id=session_id,
         requested_by_user_id=requested_by_user_id,
+        search=search,
+        page=page,
     )
+    set_total_header(response, total)
     return [AttendanceCorrectionResponse.model_validate(row) for row in rows]
 
 
@@ -567,17 +583,20 @@ async def review_correction_request(
 async def read_attendance_summary(
     context: ReadAttendance,
     db: Annotated[AsyncSession, Depends(get_db)],
+    response: Response,
+    page: Page,
     academic_year_id: Annotated[UUID, Query()],
     class_section_id: Annotated[UUID | None, Query()] = None,
     academic_term_id: Annotated[UUID | None, Query()] = None,
     student_id: Annotated[UUID | None, Query()] = None,
     from_date: Annotated[date | None, Query()] = None,
     to_date: Annotated[date | None, Query()] = None,
+    search: Annotated[str | None, Query()] = None,
 ) -> list[AttendanceSummaryResponse]:
     """Attendance counts and rate per student.
 
     The rate is the share of attended records: PRESENT, LATE and HALF_DAY
-    count as attended.
+    count as attended. Search by student name or admission number.
     """
 
     allowed_class_ids: set[UUID] | None = None
@@ -597,7 +616,7 @@ async def read_attendance_summary(
 
         allowed_class_ids = allowed
 
-    rows = await attendance_service.list_attendance_summary(
+    rows, total = await attendance_service.list_attendance_summary(
         db,
         academic_year_id=academic_year_id,
         class_section_id=class_section_id,
@@ -605,6 +624,9 @@ async def read_attendance_summary(
         student_id=student_id,
         from_date=from_date,
         to_date=to_date,
+        search=search,
         allowed_class_ids=allowed_class_ids,
+        page=page,
     )
+    set_total_header(response, total)
     return [AttendanceSummaryResponse(**row) for row in rows]

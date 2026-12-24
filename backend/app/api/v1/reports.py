@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import AuthContext, CurrentAuth, require_permission
 from app.core.database import get_db
+from app.core.pagination import Page, set_total_header
 from app.schemas.assessment import ReportCardResponse
 from app.schemas.reports import (
     AcademicReportResponse,
@@ -70,11 +71,14 @@ def _download_headers(filename: str, mime: str) -> dict[str, str]:
 async def student_report(
     context: ReadStudents,
     db: Annotated[AsyncSession, Depends(get_db)],
+    page: Page,
     status_filter: Annotated[str | None, Query(alias="status")] = None,
     search: Annotated[str | None, Query()] = None,
     academic_year_id: Annotated[UUID | None, Query()] = None,
     class_section_id: Annotated[UUID | None, Query()] = None,
 ) -> StudentReportResponse:
+    """Student summary report. Send page and page_size to page the items."""
+
     data = await report_service.student_report(
         db,
         user=context.user,
@@ -82,6 +86,7 @@ async def student_report(
         search=search,
         academic_year_id=academic_year_id,
         class_section_id=class_section_id,
+        page=page,
     )
     return StudentReportResponse.model_validate(data)
 
@@ -90,13 +95,17 @@ async def student_report(
 async def attendance_report(
     context: ReadAttendance,
     db: Annotated[AsyncSession, Depends(get_db)],
+    page: Page,
     academic_year_id: Annotated[UUID, Query()],
     academic_term_id: Annotated[UUID | None, Query()] = None,
     class_section_id: Annotated[UUID | None, Query()] = None,
     student_id: Annotated[UUID | None, Query()] = None,
     from_date: Annotated[date | None, Query()] = None,
     to_date: Annotated[date | None, Query()] = None,
+    search: Annotated[str | None, Query()] = None,
 ) -> AttendanceReportResponse:
+    """Attendance summary report. Search by student name or number."""
+
     data = await report_service.attendance_report(
         db,
         user=context.user,
@@ -106,6 +115,8 @@ async def attendance_report(
         student_id=student_id,
         from_date=from_date,
         to_date=to_date,
+        search=search,
+        page=page,
     )
     return AttendanceReportResponse.model_validate(data)
 
@@ -114,12 +125,16 @@ async def attendance_report(
 async def academic_report(
     context: ReadAcademicReports,
     db: Annotated[AsyncSession, Depends(get_db)],
+    page: Page,
     academic_year_id: Annotated[UUID | None, Query()] = None,
     academic_term_id: Annotated[UUID | None, Query()] = None,
     class_section_id: Annotated[UUID | None, Query()] = None,
     subject_id: Annotated[UUID | None, Query()] = None,
     student_id: Annotated[UUID | None, Query()] = None,
+    search: Annotated[str | None, Query()] = None,
 ) -> AcademicReportResponse:
+    """Academic summary report. Search by student, subject, class or title."""
+
     data = await report_service.academic_report(
         db,
         user=context.user,
@@ -128,6 +143,8 @@ async def academic_report(
         class_section_id=class_section_id,
         subject_id=subject_id,
         student_id=student_id,
+        search=search,
+        page=page,
     )
     return AcademicReportResponse.model_validate(data)
 
@@ -152,16 +169,20 @@ async def report_card(
 async def staff_report(
     context: ManageStaff,
     db: Annotated[AsyncSession, Depends(get_db)],
+    page: Page,
     department_id: Annotated[UUID | None, Query()] = None,
     employment_status: Annotated[str | None, Query()] = None,
     search: Annotated[str | None, Query()] = None,
 ) -> StaffReportResponse:
+    """Staff summary report. Search by name or employee number."""
+
     data = await report_service.staff_report(
         db,
         user=context.user,
         department_id=department_id,
         employment_status=employment_status,
         search=search,
+        page=page,
     )
     return StaffReportResponse.model_validate(data)
 
@@ -269,15 +290,19 @@ async def create_report_export(
 async def list_report_exports(
     context: ExportReports,
     db: Annotated[AsyncSession, Depends(get_db)],
-    limit: Annotated[int, Query(ge=1, le=100)] = 50,
-    offset: Annotated[int, Query(ge=0)] = 0,
+    response: Response,
+    page: Page,
+    search: Annotated[str | None, Query()] = None,
 ) -> list[ReportExportResponse]:
-    rows = await report_export_service.list_exports(
+    """List your report exports. Search the report type or file format."""
+
+    rows, total = await report_export_service.list_exports(
         db,
         user_id=context.user.id,
-        limit=limit,
-        offset=offset,
+        search=search,
+        page=page,
     )
+    set_total_header(response, total)
     return [ReportExportResponse.model_validate(row) for row in rows]
 
 

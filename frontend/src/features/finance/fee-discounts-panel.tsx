@@ -4,8 +4,10 @@ import { Plus } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { api, getErrorMessage } from '@/api/client'
+import { pageCountOf } from '@/api/pagination'
 import type { components } from '@/api/schema'
 import { DataTable, type DataTableColumn } from '@/components/data-table'
+import { SearchForm } from '@/components/search-form'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -22,7 +24,8 @@ import { formatDateTime } from '@/lib/format'
 
 import { ActiveStatusBadge } from './finance-badges'
 import { FeeDiscountFormDialog } from './fee-dialogs'
-import { useCurrency, useFeeDiscounts, useYearTerms } from './finance-lookups'
+import { useCurrency, useYearTerms } from './finance-lookups'
+import { usePagedFeeDiscounts } from './finance-paged-lookups'
 import { formatDiscountValue } from './finance-rules'
 
 type AcademicYear = components['schemas']['AcademicYearResponse']
@@ -36,21 +39,24 @@ export function FeeDiscountsPanel({ year }: { year: AcademicYear }) {
 
   const [studentId, setStudentId] = useState('')
   const [activeFilter, setActiveFilter] = useState('')
+  const [searchInput, setSearchInput] = useState('')
+  const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
   const [createOpen, setCreateOpen] = useState(false)
 
   const studentsQuery = useStudentsList()
   const termsQuery = useYearTerms(year.id)
-  const discountsQuery = useFeeDiscounts(
-    {
-      studentId: studentId || undefined,
-      yearId: year.id,
-      active: activeFilter === '' ? undefined : activeFilter === 'true',
-    },
-    true,
-  )
+  const discountsQuery = usePagedFeeDiscounts({
+    studentId: studentId || undefined,
+    yearId: year.id,
+    active: activeFilter === '' ? undefined : activeFilter === 'true',
+    search,
+    page,
+  })
   const students = studentsQuery.data ?? []
   const terms = termsQuery.data ?? []
-  const discounts = discountsQuery.data ?? []
+  const discounts = discountsQuery.data?.items ?? []
+  const pageCount = pageCountOf(discountsQuery.data?.total ?? 0)
 
   const toggleMutation = useMutation({
     mutationFn: async (discount: FeeDiscount) => {
@@ -165,7 +171,10 @@ export function FeeDiscountsPanel({ year }: { year: AcademicYear }) {
             aria-label="Filter by student"
             className="lg:w-72"
             value={studentId}
-            onChange={(event) => setStudentId(event.target.value)}
+            onChange={(event) => {
+              setStudentId(event.target.value)
+              setPage(1)
+            }}
           >
             <option value="">All students</option>
             {students.map((student) => (
@@ -178,7 +187,10 @@ export function FeeDiscountsPanel({ year }: { year: AcademicYear }) {
             aria-label="Filter by status"
             className="lg:w-44"
             value={activeFilter}
-            onChange={(event) => setActiveFilter(event.target.value)}
+            onChange={(event) => {
+              setActiveFilter(event.target.value)
+              setPage(1)
+            }}
           >
             <option value="">All statuses</option>
             <option value="true">Active</option>
@@ -191,12 +203,26 @@ export function FeeDiscountsPanel({ year }: { year: AcademicYear }) {
               onClick={() => {
                 setStudentId('')
                 setActiveFilter('')
+                setSearchInput('')
+                setSearch('')
+                setPage(1)
               }}
             >
               Clear filters
             </Button>
           ) : null}
         </div>
+
+        <SearchForm
+          value={searchInput}
+          onChange={setSearchInput}
+          onSubmit={() => {
+            setSearch(searchInput.trim())
+            setPage(1)
+          }}
+          placeholder="Search by reason or student"
+          ariaLabel="Search fee discounts"
+        />
 
         <DataTable
           columns={columns}
@@ -211,10 +237,13 @@ export function FeeDiscountsPanel({ year }: { year: AcademicYear }) {
                 : null
           }
           emptyMessage={
-            hasFilters
+            hasFilters || search
               ? 'No discounts match these filters.'
               : `No fee discounts for ${year.name} yet.`
           }
+          page={page}
+          pageCount={pageCount}
+          onPageChange={setPage}
         />
       </CardContent>
 

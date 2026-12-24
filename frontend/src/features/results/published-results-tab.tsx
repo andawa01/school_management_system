@@ -3,8 +3,10 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 
 import { api, getErrorMessage } from '@/api/client'
+import { PAGE_SIZE, pageCountOf, totalFromResponse } from '@/api/pagination'
 import type { components } from '@/api/schema'
 import { DataTable, type DataTableColumn } from '@/components/data-table'
+import { SearchForm } from '@/components/search-form'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -29,6 +31,9 @@ export function PublishedResultsTab({ year }: { year: AcademicYear }) {
   const [termId, setTermId] = useState('')
   const [classId, setClassId] = useState('')
   const [subjectId, setSubjectId] = useState('')
+  const [searchInput, setSearchInput] = useState('')
+  const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
 
   const termsQuery = useYearTerms(year.id)
   const sectionsQuery = useClassSections()
@@ -39,22 +44,36 @@ export function PublishedResultsTab({ year }: { year: AcademicYear }) {
   const subjects = subjectsQuery.data ?? []
 
   const resultsQuery = useQuery({
-    queryKey: ['results', 'published', year.id, termId, classId, subjectId],
+    queryKey: [
+      'results',
+      'published',
+      year.id,
+      termId,
+      classId,
+      subjectId,
+      search,
+      page,
+    ],
     queryFn: async () => {
-      const { data } = await api.GET('/api/v1/results/published', {
+      const { data, response } = await api.GET('/api/v1/results/published', {
         params: {
           query: {
             academic_year_id: year.id,
             academic_term_id: termId || undefined,
             class_section_id: classId || undefined,
             subject_id: subjectId || undefined,
+            search: search || undefined,
+            page,
+            page_size: PAGE_SIZE,
           },
         },
       })
-      return data ?? []
+      const rows = data ?? []
+      return { items: rows, total: totalFromResponse(response, rows) }
     },
   })
-  const rows = resultsQuery.data ?? []
+  const rows = resultsQuery.data?.items ?? []
+  const pageCount = pageCountOf(resultsQuery.data?.total ?? 0)
 
   const hasFilters = termId !== '' || classId !== '' || subjectId !== ''
 
@@ -141,7 +160,10 @@ export function PublishedResultsTab({ year }: { year: AcademicYear }) {
             aria-label="Filter by term"
             className="lg:w-48"
             value={termId}
-            onChange={(event) => setTermId(event.target.value)}
+            onChange={(event) => {
+              setTermId(event.target.value)
+              setPage(1)
+            }}
           >
             <option value="">All terms</option>
             {terms.map((term) => (
@@ -154,7 +176,10 @@ export function PublishedResultsTab({ year }: { year: AcademicYear }) {
             aria-label="Filter by class"
             className="lg:w-56"
             value={classId}
-            onChange={(event) => setClassId(event.target.value)}
+            onChange={(event) => {
+              setClassId(event.target.value)
+              setPage(1)
+            }}
           >
             <option value="">All class sections</option>
             {sections.map((section) => (
@@ -167,7 +192,10 @@ export function PublishedResultsTab({ year }: { year: AcademicYear }) {
             aria-label="Filter by subject"
             className="lg:w-56"
             value={subjectId}
-            onChange={(event) => setSubjectId(event.target.value)}
+            onChange={(event) => {
+              setSubjectId(event.target.value)
+              setPage(1)
+            }}
           >
             <option value="">All subjects</option>
             {subjects.map((subject) => (
@@ -184,12 +212,26 @@ export function PublishedResultsTab({ year }: { year: AcademicYear }) {
                 setTermId('')
                 setClassId('')
                 setSubjectId('')
+                setSearchInput('')
+                setSearch('')
+                setPage(1)
               }}
             >
               Clear filters
             </Button>
           ) : null}
         </div>
+
+        <SearchForm
+          value={searchInput}
+          onChange={setSearchInput}
+          onSubmit={() => {
+            setSearch(searchInput.trim())
+            setPage(1)
+          }}
+          placeholder="Search by student, subject, class or title"
+          ariaLabel="Search published results"
+        />
 
         <DataTable
           columns={columns}
@@ -206,10 +248,13 @@ export function PublishedResultsTab({ year }: { year: AcademicYear }) {
                 : null
           }
           emptyMessage={
-            hasFilters
+            hasFilters || search
               ? 'No published results match these filters.'
               : 'No published results for this academic year yet.'
           }
+          page={page}
+          pageCount={pageCount}
+          onPageChange={setPage}
         />
       </CardContent>
     </Card>

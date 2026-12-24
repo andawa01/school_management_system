@@ -8,7 +8,9 @@ import { z } from 'zod'
 
 import { api, getErrorMessage } from '@/api/client'
 import type { components } from '@/api/schema'
+import { PAGE_SIZE, pageCountOf, totalFromResponse } from '@/api/pagination'
 import { DataTable, type DataTableColumn } from '@/components/data-table'
+import { SearchForm } from '@/components/search-form'
 import { FormField } from '@/components/form-field'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -422,6 +424,9 @@ export function PromotionsTab({
 
   const [targetYearId, setTargetYearId] = useState('')
   const [status, setStatus] = useState('')
+  const [searchInput, setSearchInput] = useState('')
+  const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
   const [proposeOpen, setProposeOpen] = useState(false)
   const [reviewTarget, setReviewTarget] = useState<PromotionDecision | null>(null)
 
@@ -432,21 +437,34 @@ export function PromotionsTab({
       : (nextYear?.id ?? '')
 
   const decisionsQuery = useQuery({
-    queryKey: ['enrollments', 'promotions', year.id, targetYearIdValue, status],
+    queryKey: [
+      'enrollments',
+      'promotions',
+      year.id,
+      targetYearIdValue,
+      status,
+      search,
+      page,
+    ],
     queryFn: async () => {
-      const { data } = await api.GET('/api/v1/promotions', {
+      const { data, response } = await api.GET('/api/v1/promotions', {
         params: {
           query: {
             source_academic_year_id: year.id,
             target_academic_year_id: targetYearIdValue || undefined,
             status: status || undefined,
+            search: search || undefined,
+            page,
+            page_size: PAGE_SIZE,
           },
         },
       })
-      return data ?? []
+      const rows = data ?? []
+      return { items: rows, total: totalFromResponse(response, rows) }
     },
   })
-  const decisions = decisionsQuery.data ?? []
+  const decisions = decisionsQuery.data?.items ?? []
+  const pageCount = pageCountOf(decisionsQuery.data?.total ?? 0)
 
   const studentsQuery = useStudentsList()
   const sectionsQuery = useClassSections()
@@ -557,7 +575,10 @@ export function PromotionsTab({
             aria-label="Filter by target academic year"
             className="sm:w-56"
             value={targetYearIdValue}
-            onChange={(event) => setTargetYearId(event.target.value)}
+            onChange={(event) => {
+              setTargetYearId(event.target.value)
+              setPage(1)
+            }}
           >
             <option value="">All target years</option>
             {targetYears.map((row) => (
@@ -570,7 +591,10 @@ export function PromotionsTab({
             aria-label="Filter by decision status"
             className="sm:w-44"
             value={status}
-            onChange={(event) => setStatus(event.target.value)}
+            onChange={(event) => {
+              setStatus(event.target.value)
+              setPage(1)
+            }}
           >
             <option value="">All statuses</option>
             <option value="PROPOSED">Proposed</option>
@@ -588,6 +612,16 @@ export function PromotionsTab({
           </Alert>
         ) : null}
 
+        <SearchForm
+          value={searchInput}
+          onChange={setSearchInput}
+          onSubmit={() => {
+            setSearch(searchInput.trim())
+            setPage(1)
+          }}
+          placeholder="Search by student name or number"
+          ariaLabel="Search promotion decisions"
+        />
         <DataTable
           columns={columns}
           rows={decisions}
@@ -600,7 +634,10 @@ export function PromotionsTab({
                 ? getErrorMessage(yearsQuery.error)
                 : null
           }
-          emptyMessage="No promotion decisions for this year yet."
+          emptyMessage="No promotion decisions match these filters."
+          page={page}
+          pageCount={pageCount}
+          onPageChange={setPage}
         />
         <p className="text-xs text-muted-foreground">
           Target year: {yearNames.get(targetYearIdValue) ?? 'not chosen'}. Source

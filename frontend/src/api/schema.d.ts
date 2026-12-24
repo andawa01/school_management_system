@@ -447,7 +447,7 @@ export interface paths {
         };
         /**
          * List Years
-         * @description List the academic years, newest first.
+         * @description List the academic years, newest first. Search by name.
          */
         get: operations["list_years_api_v1_academic_years_get"];
         put?: never;
@@ -499,7 +499,7 @@ export interface paths {
         };
         /**
          * List Year Terms
-         * @description List the terms of one academic year, in order.
+         * @description List the terms of one academic year, in order. Search by name.
          */
         get: operations["list_year_terms_api_v1_academic_years__year_id__terms_get"];
         put?: never;
@@ -547,7 +547,7 @@ export interface paths {
         };
         /**
          * List Grade Levels
-         * @description List grade levels in teaching order.
+         * @description List grade levels in teaching order. Search by name or code.
          */
         get: operations["list_grade_levels_api_v1_grade_levels_get"];
         put?: never;
@@ -599,7 +599,7 @@ export interface paths {
         };
         /**
          * List Class Sections
-         * @description List class sections. Filter them by grade level if needed.
+         * @description List class sections. Filter by grade level, search by code or name.
          */
         get: operations["list_class_sections_api_v1_class_sections_get"];
         put?: never;
@@ -651,7 +651,7 @@ export interface paths {
         };
         /**
          * List Subjects
-         * @description List the subjects, in code order.
+         * @description List the subjects, in code order. Search by code, name or description.
          */
         get: operations["list_subjects_api_v1_subjects_get"];
         put?: never;
@@ -703,7 +703,7 @@ export interface paths {
         };
         /**
          * List Rooms
-         * @description List the rooms.
+         * @description List the rooms. Search by name.
          */
         get: operations["list_rooms_api_v1_rooms_get"];
         put?: never;
@@ -756,6 +756,9 @@ export interface paths {
         /**
          * List Students
          * @description List students. Filter by status, and search by name or number.
+         *
+         *     Send page and page_size for one page. Omit both for the full list.
+         *     The X-Total-Count header is the number of matching students.
          */
         get: operations["list_students_api_v1_students_get"];
         put?: never;
@@ -824,6 +827,9 @@ export interface paths {
         /**
          * List Guardians
          * @description List guardians. Search by name or phone.
+         *
+         *     Send page and page_size for one page. Omit both for the full list.
+         *     The X-Total-Count header is the number of matching guardians.
          */
         get: operations["list_guardians_api_v1_guardians_get"];
         put?: never;
@@ -939,7 +945,7 @@ export interface paths {
         };
         /**
          * List Departments
-         * @description List departments by name.
+         * @description List departments by name. Search by name or description.
          */
         get: operations["list_departments_api_v1_departments_get"];
         put?: never;
@@ -1035,7 +1041,7 @@ export interface paths {
         };
         /**
          * List Student Documents
-         * @description List the documents of one student.
+         * @description List the documents of one student. Search by type, file name or note.
          */
         get: operations["list_student_documents_api_v1_students__student_id__documents_get"];
         put?: never;
@@ -1099,7 +1105,7 @@ export interface paths {
         };
         /**
          * List Staff Documents
-         * @description List the documents of one staff member.
+         * @description List the documents of one staff member. Search by type, name or note.
          */
         get: operations["list_staff_documents_api_v1_staff__staff_id__documents_get"];
         put?: never;
@@ -1164,6 +1170,8 @@ export interface paths {
         /**
          * List Enrollments
          * @description List enrollments. Filter by year, student, status or active class.
+         *
+         *     Search by student name or admission number.
          */
         get: operations["list_enrollments_api_v1_enrollments_get"];
         put?: never;
@@ -1275,7 +1283,7 @@ export interface paths {
         };
         /**
          * List Class Teacher Assignments
-         * @description List class-teacher assignments.
+         * @description List class-teacher assignments. Search by teacher or class.
          */
         get: operations["list_class_teacher_assignments_api_v1_class_teacher_assignments_get"];
         put?: never;
@@ -1319,7 +1327,7 @@ export interface paths {
         };
         /**
          * List Promotion Decisions
-         * @description List promotion decisions.
+         * @description List promotion decisions. Search by student name or admission number.
          */
         get: operations["list_promotion_decisions_api_v1_promotions_get"];
         put?: never;
@@ -1363,7 +1371,7 @@ export interface paths {
         };
         /**
          * List Class Subject Assignments
-         * @description List class subject assignments.
+         * @description List class subject assignments. Search by class, subject or teacher.
          */
         get: operations["list_class_subject_assignments_api_v1_timetable_assignments_get"];
         put?: never;
@@ -1527,7 +1535,7 @@ export interface paths {
         };
         /**
          * List Sessions
-         * @description List attendance sessions, newest first.
+         * @description List attendance sessions, newest first. Search by class code or name.
          */
         get: operations["list_sessions_api_v1_attendance_sessions_get"];
         put?: never;
@@ -1636,6 +1644,8 @@ export interface paths {
         /**
          * List Correction Requests
          * @description List correction requests. Teachers only see their own requests.
+         *
+         *     Search the reason and the proposed remarks.
          */
         get: operations["list_correction_requests_api_v1_attendance_corrections_get"];
         put?: never;
@@ -1702,7 +1712,7 @@ export interface paths {
          * @description Attendance counts and rate per student.
          *
          *     The rate is the share of attended records: PRESENT, LATE and HALF_DAY
-         *     count as attended.
+         *     count as attended. Search by student name or admission number.
          */
         get: operations["read_attendance_summary_api_v1_attendance_summary_get"];
         put?: never;
@@ -1792,7 +1802,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Assessments */
+        /**
+         * List Assessments
+         * @description List assessments. Search by title, subject or class.
+         */
         get: operations["list_assessments_api_v1_assessments_get"];
         put?: never;
         /** Create Assessment */
@@ -1879,7 +1892,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Assessment Results */
+        /**
+         * List Assessment Results
+         * @description List one assessment's results. Search by student name or number.
+         */
         get: operations["list_assessment_results_api_v1_assessments__assessment_id__results_get"];
         /** Enter Assessment Results */
         put: operations["enter_assessment_results_api_v1_assessments__assessment_id__results_put"];
@@ -1897,7 +1913,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Published Results */
+        /**
+         * List Published Results
+         * @description List published results. Search by student, subject, class or title.
+         */
         get: operations["list_published_results_api_v1_results_published_get"];
         put?: never;
         post?: never;
@@ -1931,7 +1950,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Result Corrections */
+        /**
+         * List Result Corrections
+         * @description List result correction requests. Search the reason.
+         */
         get: operations["list_result_corrections_api_v1_results_corrections_get"];
         put?: never;
         /** Create Result Correction */
@@ -2000,7 +2022,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Fee Categories */
+        /**
+         * List Fee Categories
+         * @description List fee categories. Search by name or description.
+         */
         get: operations["list_fee_categories_api_v1_fee_categories_get"];
         put?: never;
         /** Create Fee Category */
@@ -2036,7 +2061,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Fee Structures */
+        /**
+         * List Fee Structures
+         * @description List fee structures. Search by name or description.
+         */
         get: operations["list_fee_structures_api_v1_fee_structures_get"];
         put?: never;
         /** Create Fee Structure */
@@ -2107,7 +2135,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Fee Discounts */
+        /**
+         * List Fee Discounts
+         * @description List fee discounts. Search by reason or student name or number.
+         */
         get: operations["list_fee_discounts_api_v1_fee_discounts_get"];
         put?: never;
         /** Create Fee Discount */
@@ -2143,7 +2174,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Invoices */
+        /**
+         * List Invoices
+         * @description List invoices. Search by invoice number or student name or number.
+         */
         get: operations["list_invoices_api_v1_invoices_get"];
         put?: never;
         /** Create Invoice */
@@ -2229,7 +2263,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Payment Methods */
+        /**
+         * List Payment Methods
+         * @description List payment methods. Search by name or code.
+         */
         get: operations["list_payment_methods_api_v1_payment_methods_get"];
         put?: never;
         /** Create Payment Method */
@@ -2265,7 +2302,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Payments */
+        /**
+         * List Payments
+         * @description List payments. Search by reference, receipt or student.
+         */
         get: operations["list_payments_api_v1_payments_get"];
         put?: never;
         /** Create Payment */
@@ -2351,7 +2391,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Refunds */
+        /**
+         * List Refunds
+         * @description List refunds. Search by refund reference or reason.
+         */
         get: operations["list_refunds_api_v1_refunds_get"];
         put?: never;
         post?: never;
@@ -2419,7 +2462,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Adjustment Requests */
+        /**
+         * List Adjustment Requests
+         * @description List payment adjustment requests. Search the reason.
+         */
         get: operations["list_adjustment_requests_api_v1_payment_adjustment_requests_get"];
         put?: never;
         post?: never;
@@ -2647,6 +2693,8 @@ export interface paths {
         /**
          * List Outbox Events
          * @description Show notification outbox status for authorized administrators.
+         *
+         *     Search the event type or idempotency key.
          */
         get: operations["list_outbox_events_api_v1_notifications_outbox_get"];
         put?: never;
@@ -2681,7 +2729,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Announcements */
+        /**
+         * List Announcements
+         * @description List announcements. Search the title or message.
+         */
         get: operations["list_announcements_api_v1_announcements_get"];
         put?: never;
         /** Create Announcement */
@@ -2751,7 +2802,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Academic Events */
+        /**
+         * List Academic Events
+         * @description List academic events. Search the title, description or location.
+         */
         get: operations["list_academic_events_api_v1_academic_events_get"];
         put?: never;
         /** Create Academic Event */
@@ -2821,7 +2875,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Student Report */
+        /**
+         * Student Report
+         * @description Student summary report. Send page and page_size to page the items.
+         */
         get: operations["student_report_api_v1_reports_students_get"];
         put?: never;
         post?: never;
@@ -2838,7 +2895,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Attendance Report */
+        /**
+         * Attendance Report
+         * @description Attendance summary report. Search by student name or number.
+         */
         get: operations["attendance_report_api_v1_reports_attendance_get"];
         put?: never;
         post?: never;
@@ -2855,7 +2915,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Academic Report */
+        /**
+         * Academic Report
+         * @description Academic summary report. Search by student, subject, class or title.
+         */
         get: operations["academic_report_api_v1_reports_academic_get"];
         put?: never;
         post?: never;
@@ -2889,7 +2952,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Staff Report */
+        /**
+         * Staff Report
+         * @description Staff summary report. Search by name or employee number.
+         */
         get: operations["staff_report_api_v1_reports_staff_get"];
         put?: never;
         post?: never;
@@ -2941,7 +3007,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Report Exports */
+        /**
+         * List Report Exports
+         * @description List your report exports. Search the report type or file format.
+         */
         get: operations["list_report_exports_api_v1_report_exports_get"];
         put?: never;
         /** Create Report Export */
@@ -3180,6 +3249,8 @@ export interface components {
         AcademicReportResponse: {
             /** Items */
             items: components["schemas"]["AcademicReportItem"][];
+            /** Total */
+            total: number;
             summary: components["schemas"]["AcademicReportSummary"];
         };
         /** AcademicReportSummary */
@@ -3752,6 +3823,8 @@ export interface components {
         AttendanceReportResponse: {
             /** Items */
             items: components["schemas"]["AttendanceReportItem"][];
+            /** Total */
+            total: number;
             summary: components["schemas"]["AttendanceReportSummary"];
         };
         /** AttendanceReportSummary */
@@ -5144,6 +5217,8 @@ export interface components {
             academic_term_id: string | null;
             /** Items */
             items: components["schemas"]["StudentInvoiceStatement"][];
+            /** Total */
+            total: number;
         };
         /** LoginRequest */
         LoginRequest: {
@@ -5372,6 +5447,8 @@ export interface components {
         OutstandingBalancesReport: {
             /** Items */
             items: components["schemas"]["OutstandingInvoiceItem"][];
+            /** Total */
+            total: number;
             /** Total Outstanding */
             total_outstanding: string;
         };
@@ -5623,6 +5700,8 @@ export interface components {
         PaymentReconciliationReport: {
             /** Items */
             items: components["schemas"]["PaymentReconciliationItem"][];
+            /** Total */
+            total: number;
             summary: components["schemas"]["PaymentReconciliationSummary"];
         };
         /** PaymentReconciliationSummary */
@@ -6535,6 +6614,8 @@ export interface components {
         StaffReportResponse: {
             /** Items */
             items: components["schemas"]["StaffReportItem"][];
+            /** Total */
+            total: number;
             summary: components["schemas"]["StaffReportSummary"];
         };
         /** StaffReportSummary */
@@ -6659,6 +6740,8 @@ export interface components {
             academic_term_id: string | null;
             /** Items */
             items: components["schemas"]["StudentBalanceItem"][];
+            /** Total */
+            total: number;
             /** Total Invoiced */
             total_invoiced: string;
             /** Total Paid */
@@ -6850,6 +6933,8 @@ export interface components {
         StudentReportResponse: {
             /** Items */
             items: components["schemas"]["StudentReportItem"][];
+            /** Total */
+            total: number;
             summary: components["schemas"]["StudentReportSummary"];
         };
         /** StudentReportSummary */
@@ -7865,7 +7950,11 @@ export interface operations {
     };
     list_years_api_v1_academic_years_get: {
         parameters: {
-            query?: never;
+            query?: {
+                search?: string | null;
+                page?: number | null;
+                page_size?: number | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -7879,6 +7968,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AcademicYearResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -8013,7 +8111,11 @@ export interface operations {
     };
     list_year_terms_api_v1_academic_years__year_id__terms_get: {
         parameters: {
-            query?: never;
+            query?: {
+                search?: string | null;
+                page?: number | null;
+                page_size?: number | null;
+            };
             header?: never;
             path: {
                 year_id: string;
@@ -8145,7 +8247,11 @@ export interface operations {
     };
     list_grade_levels_api_v1_grade_levels_get: {
         parameters: {
-            query?: never;
+            query?: {
+                search?: string | null;
+                page?: number | null;
+                page_size?: number | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -8159,6 +8265,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GradeLevelResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -8295,6 +8410,9 @@ export interface operations {
         parameters: {
             query?: {
                 grade_level_id?: string | null;
+                search?: string | null;
+                page?: number | null;
+                page_size?: number | null;
             };
             header?: never;
             path?: never;
@@ -8452,7 +8570,11 @@ export interface operations {
     };
     list_subjects_api_v1_subjects_get: {
         parameters: {
-            query?: never;
+            query?: {
+                search?: string | null;
+                page?: number | null;
+                page_size?: number | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -8466,6 +8588,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SubjectResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -8600,7 +8731,11 @@ export interface operations {
     };
     list_rooms_api_v1_rooms_get: {
         parameters: {
-            query?: never;
+            query?: {
+                search?: string | null;
+                page?: number | null;
+                page_size?: number | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -8614,6 +8749,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RoomResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -8751,6 +8895,8 @@ export interface operations {
             query?: {
                 status?: string | null;
                 search?: string | null;
+                page?: number | null;
+                page_size?: number | null;
             };
             header?: never;
             path?: never;
@@ -8912,6 +9058,8 @@ export interface operations {
         parameters: {
             query?: {
                 search?: string | null;
+                page?: number | null;
+                page_size?: number | null;
             };
             header?: never;
             path?: never;
@@ -9201,7 +9349,11 @@ export interface operations {
     };
     list_departments_api_v1_departments_get: {
         parameters: {
-            query?: never;
+            query?: {
+                search?: string | null;
+                page?: number | null;
+                page_size?: number | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -9215,6 +9367,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DepartmentResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -9324,6 +9485,8 @@ export interface operations {
                 department_id?: string | null;
                 employment_status?: string | null;
                 search?: string | null;
+                page?: number | null;
+                page_size?: number | null;
             };
             header?: never;
             path?: never;
@@ -9452,7 +9615,11 @@ export interface operations {
     };
     list_student_documents_api_v1_students__student_id__documents_get: {
         parameters: {
-            query?: never;
+            query?: {
+                search?: string | null;
+                page?: number | null;
+                page_size?: number | null;
+            };
             header?: never;
             path: {
                 student_id: string;
@@ -9580,7 +9747,11 @@ export interface operations {
     };
     list_staff_documents_api_v1_staff__staff_id__documents_get: {
         parameters: {
-            query?: never;
+            query?: {
+                search?: string | null;
+                page?: number | null;
+                page_size?: number | null;
+            };
             header?: never;
             path: {
                 staff_id: string;
@@ -9713,6 +9884,9 @@ export interface operations {
                 student_id?: string | null;
                 status?: string | null;
                 class_section_id?: string | null;
+                search?: string | null;
+                page?: number | null;
+                page_size?: number | null;
             };
             header?: never;
             path?: never;
@@ -9979,6 +10153,9 @@ export interface operations {
                 academic_year_id?: string | null;
                 class_section_id?: string | null;
                 staff_id?: string | null;
+                search?: string | null;
+                page?: number | null;
+                page_size?: number | null;
             };
             header?: never;
             path?: never;
@@ -10081,6 +10258,9 @@ export interface operations {
                 target_academic_year_id?: string | null;
                 student_id?: string | null;
                 status?: string | null;
+                search?: string | null;
+                page?: number | null;
+                page_size?: number | null;
             };
             header?: never;
             path?: never;
@@ -10183,6 +10363,9 @@ export interface operations {
                 class_section_id?: string | null;
                 subject_id?: string | null;
                 staff_id?: string | null;
+                search?: string | null;
+                page?: number | null;
+                page_size?: number | null;
             };
             header?: never;
             path?: never;
@@ -10346,6 +10529,9 @@ export interface operations {
                 staff_id?: string | null;
                 room_id?: string | null;
                 day_of_week?: number | null;
+                search?: string | null;
+                page?: number | null;
+                page_size?: number | null;
             };
             header?: never;
             path?: never;
@@ -10615,6 +10801,9 @@ export interface operations {
                 from_date?: string | null;
                 to_date?: string | null;
                 status?: ("OPEN" | "SUBMITTED" | "LOCKED") | null;
+                search?: string | null;
+                page?: number | null;
+                page_size?: number | null;
             };
             header?: never;
             path?: never;
@@ -10840,6 +11029,9 @@ export interface operations {
                 status?: ("PENDING" | "APPROVED" | "REJECTED") | null;
                 attendance_record_id?: string | null;
                 session_id?: string | null;
+                search?: string | null;
+                page?: number | null;
+                page_size?: number | null;
             };
             header?: never;
             path?: never;
@@ -10975,6 +11167,9 @@ export interface operations {
                 student_id?: string | null;
                 from_date?: string | null;
                 to_date?: string | null;
+                search?: string | null;
+                page?: number | null;
+                page_size?: number | null;
             };
             header?: never;
             path?: never;
@@ -11007,6 +11202,9 @@ export interface operations {
             query?: {
                 status?: ("DRAFT" | "ACTIVE" | "ARCHIVED") | null;
                 name?: string | null;
+                search?: string | null;
+                page?: number | null;
+                page_size?: number | null;
             };
             header?: never;
             path?: never;
@@ -11272,6 +11470,9 @@ export interface operations {
                 subject_id?: string | null;
                 workflow_status?: ("NOT_SUBMITTED" | "SUBMITTED" | "RETURNED" | "APPROVED" | "PUBLISHED") | null;
                 operational_status?: ("OPEN" | "CLOSED" | "CANCELLED") | null;
+                search?: string | null;
+                page?: number | null;
+                page_size?: number | null;
             };
             header?: never;
             path?: never;
@@ -11497,7 +11698,11 @@ export interface operations {
     };
     list_assessment_results_api_v1_assessments__assessment_id__results_get: {
         parameters: {
-            query?: never;
+            query?: {
+                search?: string | null;
+                page?: number | null;
+                page_size?: number | null;
+            };
             header?: never;
             path: {
                 assessment_id: string;
@@ -11569,6 +11774,9 @@ export interface operations {
                 class_section_id?: string | null;
                 subject_id?: string | null;
                 student_id?: string | null;
+                search?: string | null;
+                page?: number | null;
+                page_size?: number | null;
             };
             header?: never;
             path?: never;
@@ -11634,6 +11842,9 @@ export interface operations {
                 status?: ("PENDING" | "APPROVED" | "REJECTED") | null;
                 exam_result_id?: string | null;
                 assessment_id?: string | null;
+                search?: string | null;
+                page?: number | null;
+                page_size?: number | null;
             };
             header?: never;
             path?: never;
@@ -11795,6 +12006,9 @@ export interface operations {
         parameters: {
             query?: {
                 is_active?: boolean | null;
+                search?: string | null;
+                page?: number | null;
+                page_size?: number | null;
             };
             header?: never;
             path?: never;
@@ -11927,6 +12141,9 @@ export interface operations {
                 academic_year_id?: string | null;
                 grade_level_id?: string | null;
                 is_active?: boolean | null;
+                search?: string | null;
+                page?: number | null;
+                page_size?: number | null;
             };
             header?: never;
             path?: never;
@@ -12161,6 +12378,9 @@ export interface operations {
                 academic_year_id?: string | null;
                 academic_term_id?: string | null;
                 is_active?: boolean | null;
+                search?: string | null;
+                page?: number | null;
+                page_size?: number | null;
             };
             header?: never;
             path?: never;
@@ -12294,6 +12514,9 @@ export interface operations {
                 academic_year_id?: string | null;
                 academic_term_id?: string | null;
                 status?: ("DRAFT" | "ISSUED" | "PARTIALLY_PAID" | "PAID" | "OVERDUE" | "VOID") | null;
+                search?: string | null;
+                page?: number | null;
+                page_size?: number | null;
             };
             header?: never;
             path?: never;
@@ -12486,6 +12709,9 @@ export interface operations {
         parameters: {
             query?: {
                 is_active?: boolean | null;
+                search?: string | null;
+                page?: number | null;
+                page_size?: number | null;
             };
             header?: never;
             path?: never;
@@ -12618,6 +12844,9 @@ export interface operations {
                 student_id?: string | null;
                 status?: ("PENDING" | "COMPLETED" | "PARTIALLY_REVERSED" | "REVERSED" | "FAILED") | null;
                 payment_method_id?: string | null;
+                search?: string | null;
+                page?: number | null;
+                page_size?: number | null;
             };
             header?: never;
             path?: never;
@@ -12819,6 +13048,9 @@ export interface operations {
             query?: {
                 payment_id?: string | null;
                 status?: ("PENDING" | "APPROVED" | "COMPLETED" | "FAILED" | "REJECTED") | null;
+                search?: string | null;
+                page?: number | null;
+                page_size?: number | null;
             };
             header?: never;
             path?: never;
@@ -12949,6 +13181,9 @@ export interface operations {
                 payment_id?: string | null;
                 status?: ("PENDING" | "APPROVED" | "REJECTED") | null;
                 request_type?: ("REVERSAL" | "CORRECTION") | null;
+                search?: string | null;
+                page?: number | null;
+                page_size?: number | null;
             };
             header?: never;
             path?: never;
@@ -13082,6 +13317,8 @@ export interface operations {
             query?: {
                 academic_year_id?: string | null;
                 academic_term_id?: string | null;
+                page?: number | null;
+                page_size?: number | null;
             };
             header?: never;
             path?: never;
@@ -13115,6 +13352,8 @@ export interface operations {
                 student_id?: string | null;
                 academic_year_id?: string | null;
                 academic_term_id?: string | null;
+                page?: number | null;
+                page_size?: number | null;
             };
             header?: never;
             path?: never;
@@ -13180,6 +13419,8 @@ export interface operations {
                 student_id?: string | null;
                 academic_year_id?: string | null;
                 academic_term_id?: string | null;
+                page?: number | null;
+                page_size?: number | null;
             };
             header?: never;
             path?: never;
@@ -13214,6 +13455,8 @@ export interface operations {
                 student_id?: string | null;
                 date_from?: string | null;
                 date_to?: string | null;
+                page?: number | null;
+                page_size?: number | null;
             };
             header?: never;
             path?: never;
@@ -13382,8 +13625,9 @@ export interface operations {
         parameters: {
             query?: {
                 status?: ("PENDING" | "PROCESSING" | "COMPLETED" | "FAILED") | null;
-                limit?: number;
-                offset?: number;
+                search?: string | null;
+                page?: number | null;
+                page_size?: number | null;
             };
             header?: never;
             path?: never;
@@ -13446,6 +13690,9 @@ export interface operations {
         parameters: {
             query?: {
                 status?: ("DRAFT" | "PUBLISHED" | "ARCHIVED") | null;
+                search?: string | null;
+                page?: number | null;
+                page_size?: number | null;
             };
             header?: never;
             path?: never;
@@ -13639,6 +13886,9 @@ export interface operations {
             query?: {
                 academic_term_id?: string | null;
                 status?: ("DRAFT" | "PUBLISHED" | "CANCELLED") | null;
+                search?: string | null;
+                page?: number | null;
+                page_size?: number | null;
             };
             header?: never;
             path?: never;
@@ -13834,6 +14084,8 @@ export interface operations {
                 search?: string | null;
                 academic_year_id?: string | null;
                 class_section_id?: string | null;
+                page?: number | null;
+                page_size?: number | null;
             };
             header?: never;
             path?: never;
@@ -13870,6 +14122,9 @@ export interface operations {
                 student_id?: string | null;
                 from_date?: string | null;
                 to_date?: string | null;
+                search?: string | null;
+                page?: number | null;
+                page_size?: number | null;
             };
             header?: never;
             path?: never;
@@ -13905,6 +14160,9 @@ export interface operations {
                 class_section_id?: string | null;
                 subject_id?: string | null;
                 student_id?: string | null;
+                search?: string | null;
+                page?: number | null;
+                page_size?: number | null;
             };
             header?: never;
             path?: never;
@@ -13970,6 +14228,8 @@ export interface operations {
                 department_id?: string | null;
                 employment_status?: string | null;
                 search?: string | null;
+                page?: number | null;
+                page_size?: number | null;
             };
             header?: never;
             path?: never;
@@ -14082,8 +14342,9 @@ export interface operations {
     list_report_exports_api_v1_report_exports_get: {
         parameters: {
             query?: {
-                limit?: number;
-                offset?: number;
+                search?: string | null;
+                page?: number | null;
+                page_size?: number | null;
             };
             header?: never;
             path?: never;

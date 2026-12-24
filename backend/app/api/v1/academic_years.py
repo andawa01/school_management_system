@@ -3,12 +3,13 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Request, status
+from fastapi import APIRouter, Depends, Query, Request, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import AuthContext, CurrentAuth, require_permission
 from app.core.database import get_db
 from app.core.exceptions import NotFoundError
+from app.core.pagination import Page, set_total_header
 from app.schemas.academics import (
     AcademicTermCreate,
     AcademicTermResponse,
@@ -38,10 +39,18 @@ def _details(request: Request) -> tuple[str | None, str | None]:
 async def list_years(
     context: CurrentAuth,
     db: Annotated[AsyncSession, Depends(get_db)],
+    response: Response,
+    page: Page,
+    search: str | None = Query(default=None),
 ) -> list[AcademicYearResponse]:
-    """List the academic years, newest first."""
+    """List the academic years, newest first. Search by name."""
 
-    rows = await academics_service.list_academic_years(db)
+    rows, total = await academics_service.list_academic_years(
+        db,
+        search=search,
+        page=page,
+    )
+    set_total_header(response, total)
     return [AcademicYearResponse.model_validate(row) for row in rows]
 
 
@@ -172,10 +181,19 @@ async def list_year_terms(
     year_id: UUID,
     context: CurrentAuth,
     db: Annotated[AsyncSession, Depends(get_db)],
+    response: Response,
+    page: Page,
+    search: str | None = Query(default=None),
 ) -> list[AcademicTermResponse]:
-    """List the terms of one academic year, in order."""
+    """List the terms of one academic year, in order. Search by name."""
 
-    rows = await academics_service.list_terms(db, year_id)
+    rows, total = await academics_service.list_terms(
+        db,
+        year_id,
+        search=search,
+        page=page,
+    )
+    set_total_header(response, total)
     return [AcademicTermResponse.model_validate(row) for row in rows]
 
 

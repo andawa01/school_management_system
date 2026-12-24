@@ -2,8 +2,10 @@ import { useState } from 'react'
 import { Plus } from 'lucide-react'
 
 import { getErrorMessage } from '@/api/client'
+import { pageCountOf } from '@/api/pagination'
 import type { components } from '@/api/schema'
 import { DataTable, type DataTableColumn } from '@/components/data-table'
+import { SearchForm } from '@/components/search-form'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -16,7 +18,7 @@ import {
 import { useAuth } from '@/features/auth/use-auth'
 
 import { ActiveStatusBadge } from './finance-badges'
-import { usePaymentMethods } from './finance-lookups'
+import { usePagedPaymentMethods } from './finance-paged-lookups'
 import { PaymentMethodFormDialog } from './payment-dialogs'
 
 type PaymentMethod = components['schemas']['PaymentMethodResponse']
@@ -26,9 +28,13 @@ export function PaymentMethodsTab() {
   const canRecord = user?.permissions.includes('finance.payment.record') ?? false
   const [createOpen, setCreateOpen] = useState(false)
   const [editing, setEditing] = useState<PaymentMethod | null>(null)
+  const [searchInput, setSearchInput] = useState('')
+  const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
 
-  const methodsQuery = usePaymentMethods()
-  const methods = methodsQuery.data ?? []
+  const methodsQuery = usePagedPaymentMethods({ search, page })
+  const methods = methodsQuery.data?.items ?? []
+  const pageCount = pageCountOf(methodsQuery.data?.total ?? 0)
 
   const columns: DataTableColumn<PaymentMethod>[] = [
     {
@@ -75,7 +81,17 @@ export function PaymentMethodsTab() {
           </CardAction>
         ) : null}
       </CardHeader>
-      <CardContent>
+      <CardContent className="space-y-4">
+        <SearchForm
+          value={searchInput}
+          onChange={setSearchInput}
+          onSubmit={() => {
+            setSearch(searchInput.trim())
+            setPage(1)
+          }}
+          placeholder="Search by name or code"
+          ariaLabel="Search payment methods"
+        />
         <DataTable
           columns={columns}
           rows={methods}
@@ -83,6 +99,9 @@ export function PaymentMethodsTab() {
           isLoading={methodsQuery.isLoading}
           error={methodsQuery.error ? getErrorMessage(methodsQuery.error) : null}
           emptyMessage="No payment methods yet. Add one before you record payments."
+          page={page}
+          pageCount={pageCount}
+          onPageChange={setPage}
         />
       </CardContent>
 

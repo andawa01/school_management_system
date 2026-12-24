@@ -4,9 +4,11 @@ import { Plus } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { api, getErrorMessage } from '@/api/client'
+import { pageCountOf } from '@/api/pagination'
 import type { components } from '@/api/schema'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { DataTable, type DataTableColumn } from '@/components/data-table'
+import { SearchForm } from '@/components/search-form'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -24,10 +26,10 @@ import { FeeStructureFormDialog, FeeStructureItemFormDialog } from './fee-dialog
 import {
   useCurrency,
   useFeeCategories,
-  useFeeStructures,
   useGradeLevels,
   useYearTerms,
 } from './finance-lookups'
+import { usePagedFeeStructures } from './finance-paged-lookups'
 import { formatMoney } from './finance-rules'
 
 type AcademicYear = components['schemas']['AcademicYearResponse']
@@ -56,13 +58,17 @@ export function FeeStructuresPanel({ year }: { year: AcademicYear }) {
   const [itemDialog, setItemDialog] = useState<ItemDialogState | null>(null)
   const [deleteItem, setDeleteItem] = useState<DeleteItemState | null>(null)
   const [deleteError, setDeleteError] = useState<string | null>(null)
+  const [searchInput, setSearchInput] = useState('')
+  const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
 
-  const structuresQuery = useFeeStructures(year.id)
+  const structuresQuery = usePagedFeeStructures({ yearId: year.id, search, page })
   const categoriesQuery = useFeeCategories()
   const termsQuery = useYearTerms(year.id)
   const gradesQuery = useGradeLevels()
 
-  const structures = structuresQuery.data ?? []
+  const structures = structuresQuery.data?.items ?? []
+  const pageCount = pageCountOf(structuresQuery.data?.total ?? 0)
   const categories = categoriesQuery.data ?? []
   const terms = termsQuery.data ?? []
   const grades = gradesQuery.data ?? []
@@ -222,7 +228,17 @@ export function FeeStructuresPanel({ year }: { year: AcademicYear }) {
             </CardAction>
           ) : null}
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-4">
+          <SearchForm
+            value={searchInput}
+            onChange={setSearchInput}
+            onSubmit={() => {
+              setSearch(searchInput.trim())
+              setPage(1)
+            }}
+            placeholder="Search by name or description"
+            ariaLabel="Search fee structures"
+          />
           <DataTable
             columns={structureColumns}
             rows={structures}
@@ -240,6 +256,9 @@ export function FeeStructuresPanel({ year }: { year: AcademicYear }) {
                   : null
             }
             emptyMessage={`No fee structures for ${year.name} yet.`}
+            page={page}
+            pageCount={pageCount}
+            onPageChange={setPage}
           />
         </CardContent>
       </Card>

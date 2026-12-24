@@ -3,11 +3,12 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Request, status
+from fastapi import APIRouter, Depends, Query, Request, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import AuthContext, require_permission
 from app.core.database import get_db
+from app.core.pagination import Page, set_total_header
 from app.schemas.staff import (
     DepartmentCreate,
     DepartmentResponse,
@@ -49,10 +50,18 @@ def _details(request: Request) -> tuple[str | None, str | None]:
 async def list_departments(
     context: ManageStaff,
     db: Annotated[AsyncSession, Depends(get_db)],
+    response: Response,
+    page: Page,
+    search: str | None = Query(default=None),
 ) -> list[DepartmentResponse]:
-    """List departments by name."""
+    """List departments by name. Search by name or description."""
 
-    rows = await staff_service.list_departments(db)
+    rows, total = await staff_service.list_departments(
+        db,
+        search=search,
+        page=page,
+    )
+    set_total_header(response, total)
     return [DepartmentResponse.model_validate(row) for row in rows]
 
 
@@ -156,18 +165,22 @@ async def update_department(
 async def list_staff(
     context: ManageStaff,
     db: Annotated[AsyncSession, Depends(get_db)],
+    response: Response,
+    page: Page,
     department_id: UUID | None = None,
     employment_status: str | None = None,
     search: str | None = Query(default=None),
 ) -> list[StaffResponse]:
     """List staff. Filter by department or status, and search by name or number."""
 
-    rows = await staff_service.list_staff(
+    rows, total = await staff_service.list_staff(
         db,
         department_id=department_id,
         employment_status=employment_status,
         search=search,
+        page=page,
     )
+    set_total_header(response, total)
     return [StaffResponse.model_validate(row) for row in rows]
 
 

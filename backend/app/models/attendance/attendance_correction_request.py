@@ -77,8 +77,7 @@ class AttendanceCorrectionRequest(UUIDPrimaryKeyMixin, TimestampMixin, Base):
             name="old_status",
         ),
         CheckConstraint(
-            "proposed_status IN ('PRESENT', 'ABSENT', 'LATE', 'EXCUSED', "
-            "'HALF_DAY')",
+            "proposed_status IN ('PRESENT', 'ABSENT', 'LATE', 'EXCUSED', 'HALF_DAY')",
             name="proposed_status",
         ),
         CheckConstraint(

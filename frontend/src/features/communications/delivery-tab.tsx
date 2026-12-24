@@ -1,8 +1,10 @@
 import { useState } from 'react'
 
 import { getErrorMessage } from '@/api/client'
+import { pageCountOf } from '@/api/pagination'
 import type { components } from '@/api/schema'
 import { DataTable, type DataTableColumn } from '@/components/data-table'
+import { SearchForm } from '@/components/search-form'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -33,10 +35,18 @@ type OutboxEvent = components['schemas']['OutboxEventResponse']
 
 export function DeliveryTab() {
   const [status, setStatus] = useState<'' | OutboxStatus>('')
+  const [searchInput, setSearchInput] = useState('')
+  const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
   const [selected, setSelected] = useState<OutboxEvent | null>(null)
 
-  const outboxQuery = useOutboxEvents({ status: status || undefined })
-  const events = outboxQuery.data ?? []
+  const outboxQuery = useOutboxEvents({
+    status: status || undefined,
+    search,
+    page,
+  })
+  const events = outboxQuery.data?.items ?? []
+  const pageCount = pageCountOf(outboxQuery.data?.total ?? 0)
 
   const columns: DataTableColumn<OutboxEvent>[] = [
     {
@@ -117,7 +127,10 @@ export function DeliveryTab() {
               id="outbox-status"
               className="sm:w-48"
               value={status}
-              onChange={(event) => setStatus(event.target.value as '' | OutboxStatus)}
+              onChange={(event) => {
+                setStatus(event.target.value as '' | OutboxStatus)
+                setPage(1)
+              }}
             >
               <option value="">All</option>
               {OUTBOX_STATUS_VALUES.map((item) => (
@@ -128,6 +141,17 @@ export function DeliveryTab() {
             </Select>
           </div>
 
+          <SearchForm
+            value={searchInput}
+            onChange={setSearchInput}
+            onSubmit={() => {
+              setSearch(searchInput.trim())
+              setPage(1)
+            }}
+            placeholder="Search the event type or key"
+            ariaLabel="Search outbox events"
+          />
+
           <DataTable
             columns={columns}
             rows={events}
@@ -136,6 +160,9 @@ export function DeliveryTab() {
             error={outboxQuery.error ? getErrorMessage(outboxQuery.error) : null}
             emptyMessage="No outbox events found."
             caption="Notification outbox events"
+            page={page}
+            pageCount={pageCount}
+            onPageChange={setPage}
           />
         </CardContent>
       </Card>

@@ -7,9 +7,11 @@ import { toast } from 'sonner'
 import { z } from 'zod'
 
 import { api, getErrorMessage } from '@/api/client'
+import { PAGE_SIZE, pageCountOf, totalFromResponse } from '@/api/pagination'
 import type { components } from '@/api/schema'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { DataTable, type DataTableColumn } from '@/components/data-table'
+import { SearchForm } from '@/components/search-form'
 import { FormField } from '@/components/form-field'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -201,15 +203,24 @@ export function RoomsTab() {
   >(null)
   const [deleteTarget, setDeleteTarget] = useState<Room | null>(null)
   const [deleteError, setDeleteError] = useState<string | null>(null)
+  const [searchInput, setSearchInput] = useState('')
+  const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
 
   const roomsQuery = useQuery({
-    queryKey: ['academics', 'rooms'],
+    queryKey: ['academics', 'rooms', { search, page }],
     queryFn: async () => {
-      const { data } = await api.GET('/api/v1/rooms')
-      return data ?? []
+      const { data, response } = await api.GET('/api/v1/rooms', {
+        params: {
+          query: { search: search || undefined, page, page_size: PAGE_SIZE },
+        },
+      })
+      const rows = data ?? []
+      return { items: rows, total: totalFromResponse(response, rows) }
     },
   })
-  const rooms = roomsQuery.data ?? []
+  const rooms = roomsQuery.data?.items ?? []
+  const pageCount = pageCountOf(roomsQuery.data?.total ?? 0)
 
   const deleteMutation = useMutation({
     mutationFn: async (room: Room) => {
@@ -299,14 +310,27 @@ export function RoomsTab() {
           </CardAction>
         ) : null}
       </CardHeader>
-      <CardContent>
+      <CardContent className="space-y-4">
+        <SearchForm
+          value={searchInput}
+          onChange={setSearchInput}
+          onSubmit={() => {
+            setSearch(searchInput.trim())
+            setPage(1)
+          }}
+          placeholder="Search by room name"
+          ariaLabel="Search rooms"
+        />
         <DataTable
           columns={columns}
           rows={rooms}
           getRowId={(room) => room.id}
           isLoading={roomsQuery.isLoading}
           error={roomsQuery.error ? getErrorMessage(roomsQuery.error) : null}
-          emptyMessage="No rooms yet."
+          emptyMessage={search ? 'No rooms match this search.' : 'No rooms yet.'}
+          page={page}
+          pageCount={pageCount}
+          onPageChange={setPage}
         />
         {!canManage ? (
           <p className="mt-3 text-xs text-muted-foreground">

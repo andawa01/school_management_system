@@ -118,8 +118,7 @@ async def _run_command(
     if result.returncode != 0:
         message = (result.stderr or result.stdout or "").strip()
         raise RuntimeError(
-            f"{command[0]} failed with exit code {result.returncode}: "
-            f"{message[:1000]}"
+            f"{command[0]} failed with exit code {result.returncode}: {message[:1000]}"
         )
 
 

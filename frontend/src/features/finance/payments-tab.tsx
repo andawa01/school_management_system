@@ -1,26 +1,20 @@
 import { useState } from 'react'
 import { Plus } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 
 import { getErrorMessage } from '@/api/client'
 import type { components } from '@/api/schema'
-import { DataTable, type DataTableColumn } from '@/components/data-table'
-import { Button } from '@/components/ui/button'
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
-import { Select } from '@/components/ui/select'
+import { PAGE_SIZE, pageCountOf } from '@/api/pagination'
+import { PageHeader } from '@/components/page-header'
+import { DataTable, type SharedDataTableColumn } from '@/components/shared/DataTable'
+import { RowActions } from '@/components/shared/RowActions'
+import { StatusBadge } from '@/components/shared/StatusBadge'
 import { useAuth } from '@/features/auth/use-auth'
 import { studentLabel, useStudentsList } from '@/features/enrollment/lookups'
 import { formatDate } from '@/lib/format'
 
-import { PaymentStatusBadge } from './finance-badges'
-import { useCurrency, usePayments, usePaymentMethods } from './finance-lookups'
+import { useCurrency, usePaymentMethods } from './finance-lookups'
+import { usePagedPayments } from './finance-paged-lookups'
 import { PAYMENT_STATUS_VALUES, formatMoney } from './finance-rules'
 import { PaymentFormDialog } from './payment-dialogs'
 
@@ -28,6 +22,7 @@ type Payment = components['schemas']['PaymentResponse']
 type PaymentStatus = (typeof PAYMENT_STATUS_VALUES)[number]
 
 export function PaymentsTab() {
+  const navigate = useNavigate()
   const { user } = useAuth()
   const canRecord = user?.permissions.includes('finance.payment.record') ?? false
   const currency = useCurrency()
@@ -35,18 +30,25 @@ export function PaymentsTab() {
   const [studentId, setStudentId] = useState('')
   const [status, setStatus] = useState<'' | PaymentStatus>('')
   const [methodId, setMethodId] = useState('')
+  const [searchInput, setSearchInput] = useState('')
+  const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
   const [createOpen, setCreateOpen] = useState(false)
 
   const studentsQuery = useStudentsList()
   const methodsQuery = usePaymentMethods()
-  const paymentsQuery = usePayments({
+  const paymentsQuery = usePagedPayments({
     studentId: studentId || undefined,
     status: status || undefined,
     methodId: methodId || undefined,
+    search,
+    page,
   })
   const students = studentsQuery.data ?? []
   const methods = methodsQuery.data ?? []
-  const payments = paymentsQuery.data ?? []
+  const payments = paymentsQuery.data?.items ?? []
+  const total = paymentsQuery.data?.total ?? 0
+  const pageCount = pageCountOf(total)
 
   const methodLabel = (id: string) => {
     const method = methods.find((row) => row.id === id)
@@ -55,14 +57,14 @@ export function PaymentsTab() {
 
   const hasFilters = studentId !== '' || status !== '' || methodId !== ''
 
-  const columns: DataTableColumn<Payment>[] = [
+  const columns: SharedDataTableColumn<Payment>[] = [
     {
       key: 'reference',
       header: 'Reference',
-      cell: (payment) => (
+      render: (payment) => (
         <Link
           to={`/app/finance/payments/${payment.id}`}
-          className="font-medium text-primary underline-offset-4 hover:underline"
+          className="font-medium text-brand-blue underline-offset-4 hover:underline"
         >
           {payment.payment_reference}
         </Link>
@@ -71,148 +73,179 @@ export function PaymentsTab() {
     {
       key: 'student',
       header: 'Student',
-      cell: (payment) => studentLabel(students, payment.student_id),
+      render: (payment) => studentLabel(students, payment.student_id),
     },
     {
       key: 'method',
       header: 'Method',
-      cell: (payment) => methodLabel(payment.payment_method_id),
+      render: (payment) => methodLabel(payment.payment_method_id),
     },
     {
       key: 'date',
       header: 'Date',
-      cell: (payment) => formatDate(payment.payment_date),
+      render: (payment) => formatDate(payment.payment_date),
     },
     {
       key: 'amount',
       header: 'Amount',
-      className: 'text-right',
-      cell: (payment) => formatMoney(payment.amount, currency),
+      align: 'right',
+      render: (payment) => (
+        <span className="font-medium text-slate-900">
+          {formatMoney(payment.amount, currency)}
+        </span>
+      ),
     },
     {
       key: 'unallocated',
       header: 'Unallocated',
-      className: 'text-right',
-      cell: (payment) => formatMoney(payment.unallocated_amount, currency),
+      align: 'right',
+      render: (payment) => formatMoney(payment.unallocated_amount, currency),
     },
     {
       key: 'receipt',
       header: 'Receipt',
-      cell: (payment) => payment.receipt_number ?? '—',
+      render: (payment) => payment.receipt_number ?? '—',
     },
     {
       key: 'status',
       header: 'Status',
-      cell: (payment) => <PaymentStatusBadge status={payment.status} />,
+      render: (payment) => (
+        <StatusBadge
+          status={payment.status}
+          label={
+            payment.status === 'PARTIALLY_REVERSED'
+              ? 'Partially reversed'
+              : payment.status.charAt(0) + payment.status.slice(1).toLowerCase()
+          }
+        />
+      ),
     },
     {
       key: 'actions',
       header: <span className="sr-only">Actions</span>,
-      className: 'text-right',
-      cell: (payment) => (
-        <Button variant="outline" size="sm" asChild>
-          <Link to={`/app/finance/payments/${payment.id}`}>Open</Link>
-        </Button>
+      align: 'right',
+      render: (payment) => (
+        <RowActions
+          readOnly
+          onView={() => navigate(`/app/finance/payments/${payment.id}`)}
+          onMore={() => navigate(`/app/finance/payments/${payment.id}`)}
+          viewLabel={`View payment ${payment.payment_reference}`}
+          moreLabel={`More actions for ${payment.payment_reference}`}
+        />
       ),
     },
   ]
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Payments</CardTitle>
-        <CardDescription>
-          Manual payments and receipts. Open a payment to allocate it to invoices,
-          request a refund or view the receipt.
-        </CardDescription>
-        {canRecord ? (
-          <CardAction>
-            <Button type="button" size="sm" onClick={() => setCreateOpen(true)}>
-              <Plus aria-hidden="true" />
-              Record payment
-            </Button>
-          </CardAction>
-        ) : null}
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <div className="flex flex-col gap-2 lg:flex-row lg:flex-wrap">
-          <Select
-            aria-label="Filter by student"
-            className="lg:w-72"
-            value={studentId}
-            onChange={(event) => setStudentId(event.target.value)}
-          >
-            <option value="">All students</option>
-            {students.map((student) => (
-              <option key={student.id} value={student.id}>
-                {studentLabel(students, student.id)}
-              </option>
-            ))}
-          </Select>
-          <Select
-            aria-label="Filter by payment method"
-            className="lg:w-52"
-            value={methodId}
-            onChange={(event) => setMethodId(event.target.value)}
-          >
-            <option value="">All methods</option>
-            {methods.map((method) => (
-              <option key={method.id} value={method.id}>
-                {method.name}
-              </option>
-            ))}
-          </Select>
-          <Select
-            aria-label="Filter by status"
-            className="lg:w-48"
-            value={status}
-            onChange={(event) => setStatus(event.target.value as '' | PaymentStatus)}
-          >
-            <option value="">All statuses</option>
-            {PAYMENT_STATUS_VALUES.map((value) => (
-              <option key={value} value={value}>
-                {value === 'PARTIALLY_REVERSED'
-                  ? 'Partially reversed'
-                  : value.charAt(0) + value.slice(1).toLowerCase()}
-              </option>
-            ))}
-          </Select>
-          {hasFilters ? (
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => {
-                setStudentId('')
-                setStatus('')
-                setMethodId('')
-              }}
-            >
-              Clear filters
-            </Button>
-          ) : null}
-        </div>
+    <div className="space-y-4">
+      <PageHeader
+        title="Payments"
+        description="Manual payments and receipts. Open a payment to allocate it to invoices, request a refund or view the receipt."
+      />
 
-        <DataTable
-          columns={columns}
-          rows={payments}
-          getRowId={(payment) => payment.id}
-          isLoading={
-            paymentsQuery.isLoading || studentsQuery.isLoading || methodsQuery.isLoading
-          }
-          error={
-            paymentsQuery.error
-              ? getErrorMessage(paymentsQuery.error)
-              : studentsQuery.error
-                ? getErrorMessage(studentsQuery.error)
-                : methodsQuery.error
-                  ? getErrorMessage(methodsQuery.error)
-                  : null
-          }
-          emptyMessage={
-            hasFilters ? 'No payments match these filters.' : 'No payments yet.'
-          }
-        />
-      </CardContent>
+      <DataTable
+        columns={columns}
+        data={payments}
+        getRowId={(payment) => payment.id}
+        isLoading={
+          paymentsQuery.isLoading || studentsQuery.isLoading || methodsQuery.isLoading
+        }
+        error={
+          paymentsQuery.error
+            ? getErrorMessage(paymentsQuery.error)
+            : studentsQuery.error
+              ? getErrorMessage(studentsQuery.error)
+              : methodsQuery.error
+                ? getErrorMessage(methodsQuery.error)
+                : null
+        }
+        searchPlaceholder="Search by reference, receipt or student"
+        searchValue={searchInput}
+        onSearchChange={setSearchInput}
+        onSearchSubmit={(value) => {
+          setSearch(value)
+          setPage(1)
+        }}
+        filters={[
+          {
+            key: 'student',
+            label: 'All students',
+            options: students.map((student) => ({
+              value: student.id,
+              label: studentLabel(students, student.id),
+            })),
+            value: studentId,
+            onChange: (value) => {
+              setStudentId(value)
+              setPage(1)
+            },
+          },
+          {
+            key: 'method',
+            label: 'All methods',
+            options: methods.map((method) => ({
+              value: method.id,
+              label: method.name,
+            })),
+            value: methodId,
+            onChange: (value) => {
+              setMethodId(value)
+              setPage(1)
+            },
+          },
+          {
+            key: 'status',
+            label: 'All statuses',
+            options: PAYMENT_STATUS_VALUES.map((value) => ({
+              value,
+              label:
+                value === 'PARTIALLY_REVERSED'
+                  ? 'Partially reversed'
+                  : value.charAt(0) + value.slice(1).toLowerCase(),
+            })),
+            value: status,
+            onChange: (value) => {
+              setStatus(value as '' | PaymentStatus)
+              setPage(1)
+            },
+          },
+        ]}
+        extraFilterButton={
+          hasFilters || search
+            ? {
+                label: 'Clear filters',
+                onClick: () => {
+                  setStudentId('')
+                  setStatus('')
+                  setMethodId('')
+                  setSearchInput('')
+                  setSearch('')
+                  setPage(1)
+                },
+              }
+            : undefined
+        }
+        primaryAction={
+          canRecord
+            ? {
+                label: 'Record payment',
+                icon: Plus,
+                onClick: () => setCreateOpen(true),
+              }
+            : undefined
+        }
+        pagination={{
+          totalItems: total,
+          page,
+          pageSize: PAGE_SIZE,
+          totalPages: pageCount,
+          onPageChange: setPage,
+          itemLabel: 'payments',
+        }}
+        emptyMessage={
+          hasFilters || search ? 'No payments match these filters.' : 'No payments yet.'
+        }
+      />
 
       {createOpen ? (
         <PaymentFormDialog
@@ -224,6 +257,6 @@ export function PaymentsTab() {
           }}
         />
       ) : null}
-    </Card>
+    </div>
   )
 }

@@ -3,11 +3,12 @@
 from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Request, status
+from fastapi import APIRouter, Depends, Query, Request, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import AuthContext, require_permission
 from app.core.database import get_db
+from app.core.pagination import Page, set_total_header
 from app.models.people import Student
 from app.schemas.students import (
     StudentCreate,
@@ -72,16 +73,24 @@ def _snapshot(student: Student) -> dict[str, Any]:
 async def list_students(
     context: ReadStudents,
     db: Annotated[AsyncSession, Depends(get_db)],
+    response: Response,
+    page: Page,
     status_filter: str | None = Query(default=None, alias="status"),
     search: str | None = Query(default=None),
 ) -> list[StudentResponse]:
-    """List students. Filter by status, and search by name or number."""
+    """List students. Filter by status, and search by name or number.
 
-    rows = await students_service.list_students(
+    Send page and page_size for one page. Omit both for the full list.
+    The X-Total-Count header is the number of matching students.
+    """
+
+    rows, total = await students_service.list_students(
         db,
         status=status_filter,
         search=search,
+        page=page,
     )
+    set_total_header(response, total)
     return [StudentResponse.model_validate(row) for row in rows]
 
 

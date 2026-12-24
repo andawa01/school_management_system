@@ -275,3 +275,32 @@ async def test_student_creation_is_audited(
     entry = response.json()[0]
     assert entry["action"] == "student.created"
     assert entry["after_data"]["admission_number"] == "ADM-2026-0001"
+
+
+async def test_student_list_pages_and_reports_total(
+    client: AsyncClient,
+    db_session: AsyncSession,
+) -> None:
+    await login_admin(client, db_session)
+    for index in range(3):
+        await create_student(client, first_name=f"Learner{index}")
+
+    full = await client.get("/api/v1/students")
+    assert full.status_code == 200
+    assert len(full.json()) == 3
+    assert full.headers["x-total-count"] == "3"
+
+    first = await client.get("/api/v1/students", params={"page": 1, "page_size": 2})
+    assert first.status_code == 200
+    assert len(first.json()) == 2
+    assert first.headers["x-total-count"] == "3"
+
+    second = await client.get("/api/v1/students", params={"page": 2, "page_size": 2})
+    assert len(second.json()) == 1
+
+    searched = await client.get(
+        "/api/v1/students",
+        params={"search": "Learner1", "page": 1, "page_size": 2},
+    )
+    assert [row["person"]["first_name"] for row in searched.json()] == ["Learner1"]
+    assert searched.headers["x-total-count"] == "1"

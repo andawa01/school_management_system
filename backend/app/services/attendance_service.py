@@ -17,6 +17,8 @@ from app.core.exceptions import (
     ForbiddenError,
     NotFoundError,
 )
+from app.core.pagination import PageParams, fetch_page
+from app.core.search import like_pattern, matches_any
 from app.models.academics import AcademicTerm, AcademicYear, ClassSection
 from app.models.attendance import (
     ATTENDANCE_STATUSES,
@@ -116,10 +118,12 @@ async def list_sessions(
     from_date: date | None = None,
     to_date: date | None = None,
     status: str | None = None,
+    search: str | None = None,
     allowed_class_ids: set[uuid.UUID] | None = None,
-) -> list[AttendanceSession]:
+    page: PageParams | None = None,
+) -> tuple[list[AttendanceSession], int]:
     if allowed_class_ids is not None and not allowed_class_ids:
-        return []
+        return [], 0
 
     if from_date is not None and to_date is not None and from_date > to_date:
         raise BadRequestError("The start date must be on or before the end date.")
@@ -160,13 +164,21 @@ async def list_sessions(
             AttendanceSession.class_section_id.in_(allowed_class_ids),
         )
 
+    if search:
+        pattern = like_pattern(search)
+        matching_sections = select(ClassSection.id).where(
+            matches_any(pattern, ClassSection.code, ClassSection.name)
+        )
+        statement = statement.where(
+            AttendanceSession.class_section_id.in_(matching_sections)
+        )
+
     statement = statement.order_by(
         AttendanceSession.attendance_date.desc(),
         AttendanceSession.created_at.desc(),
     )
 
-    rows = await db.execute(statement)
-    return list(rows.scalars())
+    return await fetch_page(db, statement, page)
 
 
 async def create_session(
@@ -468,7 +480,9 @@ async def list_correction_requests(
     attendance_record_id: uuid.UUID | None = None,
     session_id: uuid.UUID | None = None,
     requested_by_user_id: uuid.UUID | None = None,
-) -> list[AttendanceCorrectionRequest]:
+    search: str | None = None,
+    page: PageParams | None = None,
+) -> tuple[list[AttendanceCorrectionRequest], int]:
     statement = select(AttendanceCorrectionRequest)
 
     if session_id is not None:
@@ -492,10 +506,19 @@ async def list_correction_requests(
             AttendanceCorrectionRequest.requested_by == requested_by_user_id,
         )
 
+    if search:
+        pattern = like_pattern(search)
+        statement = statement.where(
+            matches_any(
+                pattern,
+                AttendanceCorrectionRequest.reason,
+                AttendanceCorrectionRequest.proposed_remarks,
+            )
+        )
+
     statement = statement.order_by(AttendanceCorrectionRequest.created_at.desc())
 
-    rows = await db.execute(statement)
-    return list(rows.scalars().unique())
+    return await fetch_page(db, statement, page)
 
 
 async def create_correction_request(
@@ -515,7 +538,7 @@ async def create_correction_request(
 
     if session.status == "OPEN":
         raise ConflictError(
-            "The attendance session is open. Edit the attendance record " "directly.",
+            "The attendance session is open. Edit the attendance record directly.",
         )
 
     if session.status == "LOCKED":
@@ -729,15 +752,17 @@ async def list_attendance_summary(
     student_id: uuid.UUID | None = None,
     from_date: date | None = None,
     to_date: date | None = None,
+    search: str | None = None,
     allowed_class_ids: set[uuid.UUID] | None = None,
-) -> list[dict[str, Any]]:
+    page: PageParams | None = None,
+) -> tuple[list[dict[str, Any]], int]:
     year = await _get_year(db, academic_year_id)
 
     if from_date is not None and to_date is not None and from_date > to_date:
         raise BadRequestError("The start date must be on or before the end date.")
 
     if allowed_class_ids is not None and not allowed_class_ids:
-        return []
+        return [], 0
 
     if academic_term_id is not None:
         term = await db.get(AcademicTerm, academic_term_id)
@@ -815,6 +840,26 @@ async def list_attendance_summary(
             AttendanceSession.class_section_id.in_(allowed_class_ids),
         )
 
+    if search:
+        statement = statement.where(
+            matches_any(
+                like_pattern(search),
+                Person.first_name,
+                Person.last_name,
+                Student.admission_number,
+            )
+        )
+
+    total = int(
+        await db.scalar(
+            select(func.count()).select_from(statement.order_by(None).subquery())
+        )
+        or 0
+    )
+
+    if page is not None:
+        statement = statement.limit(page.limit).offset(page.offset)
+
     rows = await db.execute(statement)
     summary: list[dict[str, Any]] = []
 
@@ -845,4 +890,4 @@ async def list_attendance_summary(
             }
         )
 
-    return summary
+    return summary, total

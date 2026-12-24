@@ -13,6 +13,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import BadRequestError
+from app.core.pagination import PageParams
 from app.models.finance import (
     Invoice,
     Payment,
@@ -58,11 +59,18 @@ def _validate_date_range(date_from: date | None, date_to: date | None) -> None:
         raise BadRequestError("The start date must not be after the end date.")
 
 
+def _page_items(items: list[Any], page: PageParams | None) -> list[Any]:
+    if page is None:
+        return items
+    return items[page.offset : page.offset + page.limit]
+
+
 async def student_balances(
     db: AsyncSession,
     *,
     academic_year_id: uuid.UUID | None = None,
     academic_term_id: uuid.UUID | None = None,
+    page: PageParams | None = None,
 ) -> dict[str, Any]:
     statement = (
         select(Invoice, Student, Person)
@@ -122,7 +130,8 @@ async def student_balances(
     return {
         "academic_year_id": academic_year_id,
         "academic_term_id": academic_term_id,
-        "items": items,
+        "items": _page_items(items, page),
+        "total": len(items),
         "total_invoiced": total_invoiced,
         "total_paid": total_paid,
         "total_balance": total_balance,
@@ -135,6 +144,7 @@ async def invoice_statements(
     student_id: uuid.UUID | None = None,
     academic_year_id: uuid.UUID | None = None,
     academic_term_id: uuid.UUID | None = None,
+    page: PageParams | None = None,
 ) -> dict[str, Any]:
     statement = (
         select(Invoice, Student, Person)
@@ -237,10 +247,12 @@ async def invoice_statements(
         entry["total_paid"] = _money(entry["total_paid"] + net_paid)
         entry["total_balance"] = _money(entry["total_balance"] + balance)
 
+    items = list(statements.values())
     return {
         "academic_year_id": academic_year_id,
         "academic_term_id": academic_term_id,
-        "items": list(statements.values()),
+        "items": _page_items(items, page),
+        "total": len(items),
     }
 
 
@@ -377,6 +389,7 @@ async def outstanding_balances(
     student_id: uuid.UUID | None = None,
     academic_year_id: uuid.UUID | None = None,
     academic_term_id: uuid.UUID | None = None,
+    page: PageParams | None = None,
 ) -> dict[str, Any]:
     statement = (
         select(Invoice, Student, Person)
@@ -429,7 +442,11 @@ async def outstanding_balances(
         )
         total_outstanding = _money(total_outstanding + balance)
 
-    return {"items": items, "total_outstanding": total_outstanding}
+    return {
+        "items": _page_items(items, page),
+        "total": len(items),
+        "total_outstanding": total_outstanding,
+    }
 
 
 async def payment_reconciliation(
@@ -439,6 +456,7 @@ async def payment_reconciliation(
     student_id: uuid.UUID | None = None,
     date_from: date | None = None,
     date_to: date | None = None,
+    page: PageParams | None = None,
 ) -> dict[str, Any]:
     _validate_date_range(date_from, date_to)
 
@@ -547,7 +565,8 @@ async def payment_reconciliation(
         unallocated_total = _money(unallocated_total + unallocated)
 
     return {
-        "items": items,
+        "items": _page_items(items, page),
+        "total": len(items),
         "summary": {
             "payments_checked": len(items),
             "balanced_payments": balanced_payments,

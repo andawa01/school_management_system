@@ -9,6 +9,8 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import BadRequestError, ConflictError, NotFoundError
+from app.core.pagination import PageParams
+from app.core.search import like_pattern, matches_any
 from app.models.communications import (
     ANNOUNCEMENT_AUDIENCE_TYPES,
     Announcement,
@@ -163,25 +165,42 @@ async def list_announcements(
     roles: Iterable[str],
     can_manage: bool,
     status_filter: str | None = None,
-) -> list[Announcement]:
+    search: str | None = None,
+    page: PageParams | None = None,
+) -> tuple[list[Announcement], int]:
     statement = select(Announcement).order_by(
         Announcement.created_at.desc(),
         Announcement.id.desc(),
     )
 
+    if search:
+        statement = statement.where(
+            matches_any(
+                like_pattern(search),
+                Announcement.title,
+                Announcement.message,
+            )
+        )
+
     if can_manage:
         if status_filter is not None:
             statement = statement.where(Announcement.status == status_filter)
         rows = await db.execute(statement)
-        return list(rows.scalars())
+        announcements = list(rows.scalars())
+    else:
+        statement = statement.where(Announcement.status == "PUBLISHED")
+        rows = await db.execute(statement)
+        announcements = [
+            announcement
+            for announcement in rows.scalars()
+            if _is_visible(announcement, roles)
+        ]
 
-    statement = statement.where(Announcement.status == "PUBLISHED")
-    rows = await db.execute(statement)
-    return [
-        announcement
-        for announcement in rows.scalars()
-        if _is_visible(announcement, roles)
-    ]
+    total = len(announcements)
+    if page is not None:
+        announcements = announcements[page.offset : page.offset + page.limit]
+
+    return announcements, total
 
 
 async def get_visible_announcement(

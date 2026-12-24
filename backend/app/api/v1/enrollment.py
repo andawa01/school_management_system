@@ -3,11 +3,12 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Request, status
+from fastapi import APIRouter, Depends, Query, Request, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import AuthContext, require_permission
 from app.core.database import get_db
+from app.core.pagination import Page, set_total_header
 from app.schemas.enrollment import (
     ClassPlacementResponse,
     ClassTeacherAssignmentCreate,
@@ -61,20 +62,29 @@ def _details(request: Request) -> tuple[str | None, str | None]:
 async def list_enrollments(
     context: ReadEnrollments,
     db: Annotated[AsyncSession, Depends(get_db)],
+    response: Response,
+    page: Page,
     academic_year_id: Annotated[UUID | None, Query()] = None,
     student_id: Annotated[UUID | None, Query()] = None,
     status_filter: Annotated[str | None, Query(alias="status")] = None,
     class_section_id: Annotated[UUID | None, Query()] = None,
+    search: Annotated[str | None, Query()] = None,
 ) -> list[EnrollmentResponse]:
-    """List enrollments. Filter by year, student, status or active class."""
+    """List enrollments. Filter by year, student, status or active class.
 
-    rows = await enrollment_service.list_enrollments(
+    Search by student name or admission number.
+    """
+
+    rows, total = await enrollment_service.list_enrollments(
         db,
         academic_year_id=academic_year_id,
         student_id=student_id,
         status=status_filter,
         class_section_id=class_section_id,
+        search=search,
+        page=page,
     )
+    set_total_header(response, total)
     return [EnrollmentResponse.model_validate(row) for row in rows]
 
 
@@ -325,18 +335,24 @@ async def read_class_roster(
 async def list_class_teacher_assignments(
     context: ReadEnrollments,
     db: Annotated[AsyncSession, Depends(get_db)],
+    response: Response,
+    page: Page,
     academic_year_id: Annotated[UUID | None, Query()] = None,
     class_section_id: Annotated[UUID | None, Query()] = None,
     staff_id: Annotated[UUID | None, Query()] = None,
+    search: Annotated[str | None, Query()] = None,
 ) -> list[ClassTeacherAssignmentResponse]:
-    """List class-teacher assignments."""
+    """List class-teacher assignments. Search by teacher or class."""
 
-    rows = await enrollment_service.list_class_teacher_assignments(
+    rows, total = await enrollment_service.list_class_teacher_assignments(
         db,
         academic_year_id=academic_year_id,
         class_section_id=class_section_id,
         staff_id=staff_id,
+        search=search,
+        page=page,
     )
+    set_total_header(response, total)
     return [ClassTeacherAssignmentResponse.model_validate(row) for row in rows]
 
 
@@ -431,20 +447,26 @@ async def update_class_teacher_assignment(
 async def list_promotion_decisions(
     context: ReadEnrollments,
     db: Annotated[AsyncSession, Depends(get_db)],
+    response: Response,
+    page: Page,
     source_academic_year_id: Annotated[UUID | None, Query()] = None,
     target_academic_year_id: Annotated[UUID | None, Query()] = None,
     student_id: Annotated[UUID | None, Query()] = None,
     status_filter: Annotated[str | None, Query(alias="status")] = None,
+    search: Annotated[str | None, Query()] = None,
 ) -> list[PromotionDecisionResponse]:
-    """List promotion decisions."""
+    """List promotion decisions. Search by student name or admission number."""
 
-    rows = await enrollment_service.list_promotion_decisions(
+    rows, total = await enrollment_service.list_promotion_decisions(
         db,
         source_academic_year_id=source_academic_year_id,
         target_academic_year_id=target_academic_year_id,
         student_id=student_id,
         status=status_filter,
+        search=search,
+        page=page,
     )
+    set_total_header(response, total)
     return [PromotionDecisionResponse.model_validate(row) for row in rows]
 
 

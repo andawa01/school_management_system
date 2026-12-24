@@ -8,7 +8,9 @@ import { z } from 'zod'
 
 import { api, getErrorMessage } from '@/api/client'
 import type { components } from '@/api/schema'
+import { PAGE_SIZE, pageCountOf, totalFromResponse } from '@/api/pagination'
 import { DataTable, type DataTableColumn } from '@/components/data-table'
+import { SearchForm } from '@/components/search-form'
 import { FormField } from '@/components/form-field'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -215,20 +217,30 @@ export function CorrectionsTab() {
   const canRequest = user?.permissions.includes('attendance.correct.request') ?? false
 
   const [status, setStatus] = useState<CorrectionStatus>('')
+  const [searchInput, setSearchInput] = useState('')
+  const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
   const [reviewTarget, setReviewTarget] = useState<Correction | null>(null)
 
   const correctionsQuery = useQuery({
-    queryKey: ['attendance', 'corrections', status],
+    queryKey: ['attendance', 'corrections', status, search, page],
     queryFn: async () => {
-      const { data } = await api.GET('/api/v1/attendance/corrections', {
+      const { data, response } = await api.GET('/api/v1/attendance/corrections', {
         params: {
-          query: { status: status || undefined },
+          query: {
+            status: status || undefined,
+            search: search || undefined,
+            page,
+            page_size: PAGE_SIZE,
+          },
         },
       })
-      return data ?? []
+      const rows = data ?? []
+      return { items: rows, total: totalFromResponse(response, rows) }
     },
   })
-  const corrections = correctionsQuery.data ?? []
+  const corrections = correctionsQuery.data?.items ?? []
+  const pageCount = pageCountOf(correctionsQuery.data?.total ?? 0)
 
   const columns: DataTableColumn<Correction>[] = [
     {
@@ -295,11 +307,24 @@ export function CorrectionsTab() {
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="flex flex-col gap-2 sm:flex-row">
+          <SearchForm
+            value={searchInput}
+            onChange={setSearchInput}
+            onSubmit={() => {
+              setSearch(searchInput.trim())
+              setPage(1)
+            }}
+            placeholder="Search the reason or remarks"
+            ariaLabel="Search correction requests"
+          />
           <Select
             aria-label="Filter by review status"
             className="sm:w-48"
             value={status}
-            onChange={(event) => setStatus(event.target.value as CorrectionStatus)}
+            onChange={(event) => {
+              setStatus(event.target.value as CorrectionStatus)
+              setPage(1)
+            }}
           >
             <option value="">All statuses</option>
             <option value="PENDING">Pending</option>
@@ -323,10 +348,13 @@ export function CorrectionsTab() {
             correctionsQuery.error ? getErrorMessage(correctionsQuery.error) : null
           }
           emptyMessage={
-            status
-              ? 'No correction requests with this status.'
+            status || search
+              ? 'No correction requests match these filters.'
               : 'No correction requests.'
           }
+          page={page}
+          pageCount={pageCount}
+          onPageChange={setPage}
         />
       </CardContent>
 

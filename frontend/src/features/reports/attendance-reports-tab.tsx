@@ -2,7 +2,9 @@ import { useState } from 'react'
 
 import { getErrorMessage } from '@/api/client'
 import type { components } from '@/api/schema'
+import { pageCountOf } from '@/api/pagination'
 import { DataTable, type DataTableColumn } from '@/components/data-table'
+import { SearchForm } from '@/components/search-form'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import {
   Card,
@@ -49,6 +51,9 @@ export function AttendanceReportsTab() {
   const [studentId, setStudentId] = useState('')
   const [fromDate, setFromDate] = useState('')
   const [toDate, setToDate] = useState('')
+  const [searchInput, setSearchInput] = useState('')
+  const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
 
   const reportQuery = useAttendanceReport({
     academicYearId: selectedYear?.id ?? '',
@@ -57,8 +62,11 @@ export function AttendanceReportsTab() {
     studentId: studentId || undefined,
     fromDate: fromDate || undefined,
     toDate: toDate || undefined,
+    search,
+    page,
   })
   const report = reportQuery.data
+  const pageCount = pageCountOf(report?.total ?? 0)
 
   const columns: DataTableColumn<AttendanceReportItem>[] = [
     {
@@ -134,6 +142,7 @@ export function AttendanceReportsTab() {
                   onChange={(event) => {
                     setYearId(event.target.value)
                     setTermId('')
+                    setPage(1)
                   }}
                 >
                   {years.map((year) => (
@@ -152,7 +161,10 @@ export function AttendanceReportsTab() {
                 <Select
                   id="attendance-report-term"
                   value={termId}
-                  onChange={(event) => setTermId(event.target.value)}
+                  onChange={(event) => {
+                    setTermId(event.target.value)
+                    setPage(1)
+                  }}
                 >
                   <option value="">All terms</option>
                   {terms.map((term) => (
@@ -173,7 +185,10 @@ export function AttendanceReportsTab() {
                 <Select
                   id="attendance-report-class"
                   value={classSectionId}
-                  onChange={(event) => setClassSectionId(event.target.value)}
+                  onChange={(event) => {
+                    setClassSectionId(event.target.value)
+                    setPage(1)
+                  }}
                 >
                   <option value="">All classes</option>
                   {sections.map((section) => (
@@ -194,7 +209,10 @@ export function AttendanceReportsTab() {
                 <Select
                   id="attendance-report-student"
                   value={studentId}
-                  onChange={(event) => setStudentId(event.target.value)}
+                  onChange={(event) => {
+                    setStudentId(event.target.value)
+                    setPage(1)
+                  }}
                 >
                   <option value="">All students</option>
                   {students.map((student) => (
@@ -213,7 +231,10 @@ export function AttendanceReportsTab() {
                   id="attendance-report-from"
                   type="date"
                   value={fromDate}
-                  onChange={(event) => setFromDate(event.target.value)}
+                  onChange={(event) => {
+                    setFromDate(event.target.value)
+                    setPage(1)
+                  }}
                 />
               </div>
 
@@ -225,7 +246,10 @@ export function AttendanceReportsTab() {
                   id="attendance-report-to"
                   type="date"
                   value={toDate}
-                  onChange={(event) => setToDate(event.target.value)}
+                  onChange={(event) => {
+                    setToDate(event.target.value)
+                    setPage(1)
+                  }}
                 />
               </div>
             </div>
@@ -253,6 +277,17 @@ export function AttendanceReportsTab() {
               </div>
             ) : null}
 
+            <SearchForm
+              value={searchInput}
+              onChange={setSearchInput}
+              onSubmit={() => {
+                setSearch(searchInput.trim())
+                setPage(1)
+              }}
+              placeholder="Search by student name or number"
+              ariaLabel="Search attendance report"
+            />
+
             <DataTable
               columns={columns}
               rows={report?.items ?? []}
@@ -261,6 +296,9 @@ export function AttendanceReportsTab() {
               error={reportQuery.error ? getErrorMessage(reportQuery.error) : null}
               emptyMessage="No attendance records match the filters."
               caption="Attendance report"
+              page={page}
+              pageCount={pageCount}
+              onPageChange={setPage}
             />
           </>
         )}

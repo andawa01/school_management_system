@@ -8,7 +8,9 @@ import { z } from 'zod'
 
 import { api, getErrorMessage } from '@/api/client'
 import type { components } from '@/api/schema'
+import { PAGE_SIZE, pageCountOf, totalFromResponse } from '@/api/pagination'
 import { DataTable, type DataTableColumn } from '@/components/data-table'
+import { SearchForm } from '@/components/search-form'
 import { FormField } from '@/components/form-field'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -335,17 +337,29 @@ export function ClassTeachersTab({
 }) {
   const [createOpen, setCreateOpen] = useState(false)
   const [endTarget, setEndTarget] = useState<ClassTeacherAssignment | null>(null)
+  const [searchInput, setSearchInput] = useState('')
+  const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
 
   const assignmentsQuery = useQuery({
-    queryKey: ['enrollments', 'class-teachers', year.id],
+    queryKey: ['enrollments', 'class-teachers', year.id, search, page],
     queryFn: async () => {
-      const { data } = await api.GET('/api/v1/class-teacher-assignments', {
-        params: { query: { academic_year_id: year.id } },
+      const { data, response } = await api.GET('/api/v1/class-teacher-assignments', {
+        params: {
+          query: {
+            academic_year_id: year.id,
+            search: search || undefined,
+            page,
+            page_size: PAGE_SIZE,
+          },
+        },
       })
-      return data ?? []
+      const rows = data ?? []
+      return { items: rows, total: totalFromResponse(response, rows) }
     },
   })
-  const assignments = assignmentsQuery.data ?? []
+  const assignments = assignmentsQuery.data?.items ?? []
+  const pageCount = pageCountOf(assignmentsQuery.data?.total ?? 0)
 
   const sectionsQuery = useClassSections()
   const sections = sectionsQuery.data ?? []
@@ -444,6 +458,16 @@ export function ClassTeachersTab({
             </AlertDescription>
           </Alert>
         ) : null}
+        <SearchForm
+          value={searchInput}
+          onChange={setSearchInput}
+          onSubmit={() => {
+            setSearch(searchInput.trim())
+            setPage(1)
+          }}
+          placeholder="Search by class or teacher"
+          ariaLabel="Search class teacher assignments"
+        />
         <DataTable
           columns={columns}
           rows={assignments}
@@ -457,6 +481,9 @@ export function ClassTeachersTab({
             assignmentsQuery.error ? getErrorMessage(assignmentsQuery.error) : null
           }
           emptyMessage="No class teachers are assigned for this year."
+          page={page}
+          pageCount={pageCount}
+          onPageChange={setPage}
         />
       </CardContent>
 

@@ -27,6 +27,7 @@ class StudentReportSummary(BaseModel):
 
 class StudentReportResponse(BaseModel):
     items: list[StudentReportItem]
+    total: int
     summary: StudentReportSummary
 
 
@@ -53,6 +54,7 @@ class AttendanceReportSummary(BaseModel):
 
 class AttendanceReportResponse(BaseModel):
     items: list[AttendanceReportItem]
+    total: int
     summary: AttendanceReportSummary
 
 
@@ -75,6 +77,7 @@ class AcademicReportSummary(BaseModel):
 
 class AcademicReportResponse(BaseModel):
     items: list[AcademicReportItem]
+    total: int
     summary: AcademicReportSummary
 
 
@@ -97,6 +100,7 @@ class StaffReportSummary(BaseModel):
 
 class StaffReportResponse(BaseModel):
     items: list[StaffReportItem]
+    total: int
     summary: StaffReportSummary
 
 

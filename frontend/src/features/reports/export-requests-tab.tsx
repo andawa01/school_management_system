@@ -4,7 +4,9 @@ import { Download, LoaderCircle, Plus, RefreshCw } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { apiDownload, getErrorMessage } from '@/api/client'
+import { pageCountOf } from '@/api/pagination'
 import { DataTable, type DataTableColumn } from '@/components/data-table'
+import { SearchForm } from '@/components/search-form'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -21,15 +23,21 @@ import { ReportExportDialog } from './report-export-dialog'
 import { useReportExports } from './report-lookups'
 import { exportFilename, reportTypeLabel } from './report-rules'
 
-type ReportExport = NonNullable<ReturnType<typeof useReportExports>['data']>[number]
+type ReportExport = NonNullable<
+  ReturnType<typeof useReportExports>['data']
+>['items'][number]
 
 function isExpired(row: ReportExport): boolean {
   return Boolean(row.expires_at && new Date(row.expires_at).getTime() <= Date.now())
 }
 
 export function ExportRequestsTab() {
-  const exportsQuery = useReportExports()
-  const rows = exportsQuery.data ?? []
+  const [searchInput, setSearchInput] = useState('')
+  const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
+  const exportsQuery = useReportExports({ search, page })
+  const rows = exportsQuery.data?.items ?? []
+  const pageCount = pageCountOf(exportsQuery.data?.total ?? 0)
   const [createOpen, setCreateOpen] = useState(false)
 
   const downloadMutation = useMutation({
@@ -146,7 +154,17 @@ export function ExportRequestsTab() {
           </div>
         </CardAction>
       </CardHeader>
-      <CardContent>
+      <CardContent className="space-y-4">
+        <SearchForm
+          value={searchInput}
+          onChange={setSearchInput}
+          onSubmit={() => {
+            setSearch(searchInput.trim())
+            setPage(1)
+          }}
+          placeholder="Search the report type or format"
+          ariaLabel="Search report exports"
+        />
         <DataTable
           columns={columns}
           rows={rows}
@@ -155,6 +173,9 @@ export function ExportRequestsTab() {
           error={exportsQuery.error ? getErrorMessage(exportsQuery.error) : null}
           emptyMessage="No report exports yet."
           caption="Report exports"
+          page={page}
+          pageCount={pageCount}
+          onPageChange={setPage}
         />
       </CardContent>
 

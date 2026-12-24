@@ -8,7 +8,9 @@ import { z } from 'zod'
 
 import { api, getErrorMessage } from '@/api/client'
 import type { components } from '@/api/schema'
+import { PAGE_SIZE, pageCountOf, totalFromResponse } from '@/api/pagination'
 import { DataTable, type DataTableColumn } from '@/components/data-table'
+import { SearchForm } from '@/components/search-form'
 import { FormField } from '@/components/form-field'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -179,18 +181,30 @@ function ReviewDialog({
 export function ResultCorrectionsTab() {
   const { user } = useAuth()
   const [status, setStatus] = useState<CorrectionStatus>('')
+  const [searchInput, setSearchInput] = useState('')
+  const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
   const [reviewTarget, setReviewTarget] = useState<ResultCorrection | null>(null)
 
   const correctionsQuery = useQuery({
-    queryKey: ['results', 'corrections', status],
+    queryKey: ['results', 'corrections', status, search, page],
     queryFn: async () => {
-      const { data } = await api.GET('/api/v1/results/corrections', {
-        params: { query: { status: status || undefined } },
+      const { data, response } = await api.GET('/api/v1/results/corrections', {
+        params: {
+          query: {
+            status: status || undefined,
+            search: search || undefined,
+            page,
+            page_size: PAGE_SIZE,
+          },
+        },
       })
-      return data ?? []
+      const rows = data ?? []
+      return { items: rows, total: totalFromResponse(response, rows) }
     },
   })
-  const corrections = correctionsQuery.data ?? []
+  const corrections = correctionsQuery.data?.items ?? []
+  const pageCount = pageCountOf(correctionsQuery.data?.total ?? 0)
 
   const columns: DataTableColumn<ResultCorrection>[] = [
     {
@@ -269,7 +283,10 @@ export function ResultCorrectionsTab() {
             aria-label="Filter by correction status"
             className="sm:w-48"
             value={status}
-            onChange={(event) => setStatus(event.target.value as CorrectionStatus)}
+            onChange={(event) => {
+              setStatus(event.target.value as CorrectionStatus)
+              setPage(1)
+            }}
           >
             <option value="">All statuses</option>
             <option value="PENDING">Pending</option>
@@ -277,6 +294,17 @@ export function ResultCorrectionsTab() {
             <option value="REJECTED">Rejected</option>
           </Select>
         </div>
+
+        <SearchForm
+          value={searchInput}
+          onChange={setSearchInput}
+          onSubmit={() => {
+            setSearch(searchInput.trim())
+            setPage(1)
+          }}
+          placeholder="Search the reason"
+          ariaLabel="Search result correction requests"
+        />
 
         <DataTable
           columns={columns}
@@ -287,10 +315,13 @@ export function ResultCorrectionsTab() {
             correctionsQuery.error ? getErrorMessage(correctionsQuery.error) : null
           }
           emptyMessage={
-            status
-              ? 'No result correction requests with this status.'
+            status || search
+              ? 'No result correction requests match these filters.'
               : 'No result correction requests.'
           }
+          page={page}
+          pageCount={pageCount}
+          onPageChange={setPage}
         />
       </CardContent>
 

@@ -4,9 +4,11 @@ import { Plus } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { api, getErrorMessage } from '@/api/client'
+import { pageCountOf } from '@/api/pagination'
 import type { components } from '@/api/schema'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { DataTable, type DataTableColumn } from '@/components/data-table'
+import { SearchForm } from '@/components/search-form'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -39,6 +41,9 @@ export function AcademicCalendarTab() {
 
   const [termId, setTermId] = useState('')
   const [status, setStatus] = useState<'' | AcademicEventStatus>('')
+  const [searchInput, setSearchInput] = useState('')
+  const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
   const [createOpen, setCreateOpen] = useState(false)
   const [editing, setEditing] = useState<AcademicEvent | null>(null)
   const [publishing, setPublishing] = useState<AcademicEvent | null>(null)
@@ -47,8 +52,11 @@ export function AcademicCalendarTab() {
   const eventsQuery = useAcademicEvents({
     termId: termId || undefined,
     status: status || undefined,
+    search,
+    page,
   })
-  const events = eventsQuery.data ?? []
+  const events = eventsQuery.data?.items ?? []
+  const pageCount = pageCountOf(eventsQuery.data?.total ?? 0)
 
   const termLabel = (termKey: string | null) => {
     if (!termKey) {
@@ -222,7 +230,10 @@ export function AcademicCalendarTab() {
               id="event-term-filter"
               className="sm:w-64"
               value={termId}
-              onChange={(event) => setTermId(event.target.value)}
+              onChange={(event) => {
+                setTermId(event.target.value)
+                setPage(1)
+              }}
             >
               <option value="">All terms</option>
               {terms.map((term) => (
@@ -241,9 +252,10 @@ export function AcademicCalendarTab() {
                   id="event-status-filter"
                   className="sm:w-48"
                   value={status}
-                  onChange={(event) =>
+                  onChange={(event) => {
                     setStatus(event.target.value as '' | AcademicEventStatus)
-                  }
+                    setPage(1)
+                  }}
                 >
                   <option value="">All</option>
                   {ACADEMIC_EVENT_STATUS_VALUES.map((item) => (
@@ -256,6 +268,17 @@ export function AcademicCalendarTab() {
             ) : null}
           </div>
 
+          <SearchForm
+            value={searchInput}
+            onChange={setSearchInput}
+            onSubmit={() => {
+              setSearch(searchInput.trim())
+              setPage(1)
+            }}
+            placeholder="Search the title, description or location"
+            ariaLabel="Search academic events"
+          />
+
           <DataTable
             columns={columns}
             rows={events}
@@ -264,6 +287,9 @@ export function AcademicCalendarTab() {
             error={eventsQuery.error ? getErrorMessage(eventsQuery.error) : null}
             emptyMessage="No academic calendar events found."
             caption="Academic calendar events"
+            page={page}
+            pageCount={pageCount}
+            onPageChange={setPage}
           />
         </CardContent>
       </Card>

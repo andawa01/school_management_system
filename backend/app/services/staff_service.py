@@ -12,6 +12,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import BadRequestError, ConflictError, NotFoundError
+from app.core.pagination import PageParams, fetch_page
 from app.models.identity import Person
 from app.models.people import Department, Staff
 
@@ -71,9 +72,25 @@ async def create_department(
     return department
 
 
-async def list_departments(db: AsyncSession) -> list[Department]:
-    rows = await db.execute(select(Department).order_by(Department.name))
-    return list(rows.scalars())
+async def list_departments(
+    db: AsyncSession,
+    *,
+    search: str | None = None,
+    page: PageParams | None = None,
+) -> tuple[list[Department], int]:
+    statement = select(Department)
+
+    if search:
+        pattern = f"%{search.strip().lower()}%"
+        statement = statement.where(
+            or_(
+                func.lower(Department.name).like(pattern),
+                func.lower(Department.description).like(pattern),
+            )
+        )
+
+    statement = statement.order_by(Department.name)
+    return await fetch_page(db, statement, page)
 
 
 async def update_department(
@@ -210,7 +227,8 @@ async def list_staff(
     department_id: uuid.UUID | None = None,
     employment_status: str | None = None,
     search: str | None = None,
-) -> list[Staff]:
+    page: PageParams | None = None,
+) -> tuple[list[Staff], int]:
     statement = select(Staff).join(Person, Staff.person_id == Person.id)
 
     if department_id is not None:
@@ -231,8 +249,7 @@ async def list_staff(
 
     statement = statement.order_by(Person.last_name, Person.first_name)
 
-    rows = await db.execute(statement)
-    return list(rows.scalars().unique())
+    return await fetch_page(db, statement, page)
 
 
 async def update_staff(

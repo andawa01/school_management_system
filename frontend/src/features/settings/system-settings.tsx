@@ -109,7 +109,7 @@ function SystemSettingRow({ setting }: { setting: SystemSetting }) {
               variant="outline"
               className={
                 setting.updated_at
-                  ? 'border-transparent bg-blue-100 text-blue-800'
+                  ? 'border-transparent bg-brand-blue/10 text-brand-blue'
                   : 'border-transparent bg-slate-100 text-slate-700'
               }
             >

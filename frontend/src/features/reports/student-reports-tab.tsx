@@ -2,6 +2,7 @@ import { useState } from 'react'
 
 import { getErrorMessage } from '@/api/client'
 import type { components } from '@/api/schema'
+import { pageCountOf } from '@/api/pagination'
 import { DataTable, type DataTableColumn } from '@/components/data-table'
 import { Button } from '@/components/ui/button'
 import {
@@ -37,14 +38,17 @@ export function StudentReportsTab() {
   const [classSectionId, setClassSectionId] = useState('')
   const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
 
   const reportQuery = useStudentReport({
     status: status || undefined,
     search: search || undefined,
     academicYearId: academicYearId || undefined,
     classSectionId: classSectionId || undefined,
+    page,
   })
   const report = reportQuery.data
+  const pageCount = pageCountOf(report?.total ?? 0)
 
   const columns: DataTableColumn<StudentReportItem>[] = [
     {
@@ -89,6 +93,7 @@ export function StudentReportsTab() {
             onSubmit={(event) => {
               event.preventDefault()
               setSearch(searchInput.trim())
+              setPage(1)
             }}
           >
             <div className="space-y-1">
@@ -99,7 +104,10 @@ export function StudentReportsTab() {
                 id="student-report-status"
                 className="lg:w-40"
                 value={status}
-                onChange={(event) => setStatus(event.target.value)}
+                onChange={(event) => {
+                  setStatus(event.target.value)
+                  setPage(1)
+                }}
               >
                 <option value="">All</option>
                 {STUDENT_STATUS_VALUES.map((item) => (
@@ -118,7 +126,10 @@ export function StudentReportsTab() {
                 id="student-report-year"
                 className="lg:w-48"
                 value={academicYearId}
-                onChange={(event) => setAcademicYearId(event.target.value)}
+                onChange={(event) => {
+                  setAcademicYearId(event.target.value)
+                  setPage(1)
+                }}
               >
                 <option value="">All years</option>
                 {years.map((year) => (
@@ -137,7 +148,10 @@ export function StudentReportsTab() {
                 id="student-report-class"
                 className="lg:w-48"
                 value={classSectionId}
-                onChange={(event) => setClassSectionId(event.target.value)}
+                onChange={(event) => {
+                  setClassSectionId(event.target.value)
+                  setPage(1)
+                }}
               >
                 <option value="">All classes</option>
                 {sections.map((section) => (
@@ -196,6 +210,9 @@ export function StudentReportsTab() {
             error={reportQuery.error ? getErrorMessage(reportQuery.error) : null}
             emptyMessage="No students match the filters."
             caption="Student report"
+            page={page}
+            pageCount={pageCount}
+            onPageChange={setPage}
           />
         </CardContent>
       </Card>

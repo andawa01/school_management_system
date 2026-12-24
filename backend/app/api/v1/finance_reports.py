@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import AuthContext, require_permission
 from app.core.database import get_db
+from app.core.pagination import Page
 from app.schemas.finance_reports import (
     CollectionsReport,
     InvoiceStatementsReport,
@@ -30,6 +31,7 @@ FinancialReports = Annotated[
 async def student_balances(
     context: FinancialReports,
     db: Annotated[AsyncSession, Depends(get_db)],
+    page: Page,
     academic_year_id: Annotated[UUID | None, Query()] = None,
     academic_term_id: Annotated[UUID | None, Query()] = None,
 ) -> StudentBalancesReport:
@@ -37,6 +39,7 @@ async def student_balances(
         db,
         academic_year_id=academic_year_id,
         academic_term_id=academic_term_id,
+        page=page,
     )
     return StudentBalancesReport.model_validate(report)
 
@@ -45,6 +48,7 @@ async def student_balances(
 async def invoice_statements(
     context: FinancialReports,
     db: Annotated[AsyncSession, Depends(get_db)],
+    page: Page,
     student_id: Annotated[UUID | None, Query()] = None,
     academic_year_id: Annotated[UUID | None, Query()] = None,
     academic_term_id: Annotated[UUID | None, Query()] = None,
@@ -54,6 +58,7 @@ async def invoice_statements(
         student_id=student_id,
         academic_year_id=academic_year_id,
         academic_term_id=academic_term_id,
+        page=page,
     )
     return InvoiceStatementsReport.model_validate(report)
 
@@ -77,6 +82,7 @@ async def collections_report(
 async def outstanding_balances(
     context: FinancialReports,
     db: Annotated[AsyncSession, Depends(get_db)],
+    page: Page,
     student_id: Annotated[UUID | None, Query()] = None,
     academic_year_id: Annotated[UUID | None, Query()] = None,
     academic_term_id: Annotated[UUID | None, Query()] = None,
@@ -86,6 +92,7 @@ async def outstanding_balances(
         student_id=student_id,
         academic_year_id=academic_year_id,
         academic_term_id=academic_term_id,
+        page=page,
     )
     return OutstandingBalancesReport.model_validate(report)
 
@@ -94,6 +101,7 @@ async def outstanding_balances(
 async def payment_reconciliation(
     context: FinancialReports,
     db: Annotated[AsyncSession, Depends(get_db)],
+    page: Page,
     payment_id: Annotated[UUID | None, Query()] = None,
     student_id: Annotated[UUID | None, Query()] = None,
     date_from: Annotated[date | None, Query()] = None,
@@ -105,5 +113,6 @@ async def payment_reconciliation(
         student_id=student_id,
         date_from=date_from,
         date_to=date_to,
+        page=page,
     )
     return PaymentReconciliationReport.model_validate(report)

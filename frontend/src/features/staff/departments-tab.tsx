@@ -3,8 +3,10 @@ import { useQuery } from '@tanstack/react-query'
 import { Pencil, Plus } from 'lucide-react'
 
 import { api, getErrorMessage } from '@/api/client'
+import { PAGE_SIZE, pageCountOf, totalFromResponse } from '@/api/pagination'
 import type { components } from '@/api/schema'
 import { DataTable, type DataTableColumn } from '@/components/data-table'
+import { SearchForm } from '@/components/search-form'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -24,15 +26,24 @@ export function DepartmentsTab({ canManage }: { canManage: boolean }) {
   const [dialog, setDialog] = useState<
     { mode: 'create' } | { mode: 'edit'; department: Department } | null
   >(null)
+  const [searchInput, setSearchInput] = useState('')
+  const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
 
   const departmentsQuery = useQuery({
-    queryKey: ['departments'],
+    queryKey: ['departments', { search, page }],
     queryFn: async () => {
-      const { data } = await api.GET('/api/v1/departments')
-      return data ?? []
+      const { data, response } = await api.GET('/api/v1/departments', {
+        params: {
+          query: { search: search || undefined, page, page_size: PAGE_SIZE },
+        },
+      })
+      const rows = data ?? []
+      return { items: rows, total: totalFromResponse(response, rows) }
     },
   })
-  const departments = departmentsQuery.data ?? []
+  const departments = departmentsQuery.data?.items ?? []
+  const pageCount = pageCountOf(departmentsQuery.data?.total ?? 0)
 
   const columns: DataTableColumn<Department>[] = [
     {
@@ -91,7 +102,17 @@ export function DepartmentsTab({ canManage }: { canManage: boolean }) {
           </CardAction>
         ) : null}
       </CardHeader>
-      <CardContent>
+      <CardContent className="space-y-4">
+        <SearchForm
+          value={searchInput}
+          onChange={setSearchInput}
+          onSubmit={() => {
+            setSearch(searchInput.trim())
+            setPage(1)
+          }}
+          placeholder="Search by name or description"
+          ariaLabel="Search departments"
+        />
         <DataTable
           columns={columns}
           rows={departments}
@@ -100,7 +121,12 @@ export function DepartmentsTab({ canManage }: { canManage: boolean }) {
           error={
             departmentsQuery.error ? getErrorMessage(departmentsQuery.error) : null
           }
-          emptyMessage="No departments yet."
+          emptyMessage={
+            search ? 'No departments match this search.' : 'No departments yet.'
+          }
+          page={page}
+          pageCount={pageCount}
+          onPageChange={setPage}
         />
       </CardContent>
 

@@ -14,6 +14,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import BadRequestError, ForbiddenError
+from app.core.pagination import PageParams
 from app.models.academics import AcademicYear, ClassSection
 from app.models.attendance import AttendanceSession
 from app.models.enrollment import ClassPlacement, Enrollment
@@ -26,6 +27,13 @@ from app.services import (
     finance_report_service,
     staff_service,
 )
+
+
+def _page_items(items: list[Any], page: PageParams | None) -> list[Any]:
+    if page is None:
+        return items
+    return items[page.offset : page.offset + page.limit]
+
 
 REPORT_TYPES = (
     "STUDENT_SUMMARY",
@@ -142,6 +150,7 @@ async def student_report(
     search: str | None = None,
     academic_year_id: uuid.UUID | None = None,
     class_section_id: uuid.UUID | None = None,
+    page: PageParams | None = None,
 ) -> dict[str, Any]:
     _, permissions = await _access(db, user)
     _require_any(
@@ -245,10 +254,12 @@ async def student_report(
         )
 
     by_status = dict(Counter(item["status"] for item in items))
+    total = len(items)
     return {
-        "items": items,
+        "items": _page_items(items, page),
+        "total": total,
         "summary": {
-            "total_students": len(items),
+            "total_students": total,
             "active_students": by_status.get("ACTIVE", 0),
             "by_status": by_status,
         },
@@ -265,6 +276,8 @@ async def attendance_report(
     student_id: uuid.UUID | None = None,
     from_date: date | None = None,
     to_date: date | None = None,
+    search: str | None = None,
+    page: PageParams | None = None,
 ) -> dict[str, Any]:
     roles, permissions = await _access(db, user)
     _require_any(
@@ -292,7 +305,7 @@ async def attendance_report(
             )
         allowed_class_ids = allowed
 
-    rows = await attendance_service.list_attendance_summary(
+    rows, _ = await attendance_service.list_attendance_summary(
         db,
         academic_year_id=academic_year_id,
         class_section_id=class_section_id,
@@ -300,6 +313,7 @@ async def attendance_report(
         student_id=student_id,
         from_date=from_date,
         to_date=to_date,
+        search=search,
         allowed_class_ids=allowed_class_ids,
     )
 
@@ -330,10 +344,12 @@ async def attendance_report(
     overall_rate = (
         round(attended_records / total_records * 100, 2) if total_records else 0.0
     )
+    total = len(items)
     return {
-        "items": items,
+        "items": _page_items(items, page),
+        "total": total,
         "summary": {
-            "student_count": len(items),
+            "student_count": total,
             "total_records": total_records,
             "attendance_rate": overall_rate,
         },
@@ -349,6 +365,8 @@ async def academic_report(
     class_section_id: uuid.UUID | None = None,
     subject_id: uuid.UUID | None = None,
     student_id: uuid.UUID | None = None,
+    search: str | None = None,
+    page: PageParams | None = None,
 ) -> dict[str, Any]:
     _, permissions = await _access(db, user)
     _require_any(
@@ -357,13 +375,14 @@ async def academic_report(
         "The reports.academic.read permission is required.",
     )
 
-    rows = await assessment_service.list_published_results(
+    rows, _ = await assessment_service.list_published_results(
         db,
         academic_year_id=academic_year_id,
         academic_term_id=academic_term_id,
         class_section_id=class_section_id,
         subject_id=subject_id,
         student_id=student_id,
+        search=search,
     )
 
     grouped: dict[uuid.UUID, dict[str, Any]] = {}
@@ -411,10 +430,12 @@ async def academic_report(
         if rows
         else 0.0
     )
+    total = len(items)
     return {
-        "items": items,
+        "items": _page_items(items, page),
+        "total": total,
         "summary": {
-            "student_count": len(items),
+            "student_count": total,
             "result_count": len(rows),
             "average_percentage": overall_average,
         },
@@ -448,6 +469,7 @@ async def staff_report(
     department_id: uuid.UUID | None = None,
     employment_status: str | None = None,
     search: str | None = None,
+    page: PageParams | None = None,
 ) -> dict[str, Any]:
     _, permissions = await _access(db, user)
     _require_any(
@@ -456,7 +478,7 @@ async def staff_report(
         "The staff.manage permission is required.",
     )
 
-    rows = await staff_service.list_staff(
+    rows, _ = await staff_service.list_staff(
         db,
         department_id=department_id,
         employment_status=employment_status,
@@ -485,10 +507,12 @@ async def staff_report(
         )
 
     by_status = dict(Counter(item["employment_status"] for item in items))
+    total = len(items)
     return {
-        "items": items,
+        "items": _page_items(items, page),
+        "total": total,
         "summary": {
-            "total_staff": len(items),
+            "total_staff": total,
             "active_staff": by_status.get("ACTIVE", 0),
             "by_status": by_status,
         },

@@ -5,9 +5,11 @@ import { Link, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 
 import { api, getErrorMessage } from '@/api/client'
+import { PAGE_SIZE, pageCountOf, totalFromResponse } from '@/api/pagination'
 import type { components } from '@/api/schema'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { DataTable, type DataTableColumn } from '@/components/data-table'
+import { SearchForm } from '@/components/search-form'
 import { DetailItem, DetailList } from '@/components/detail-list'
 import { PageHeader } from '@/components/page-header'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -55,6 +57,9 @@ export function AssessmentDetailPage() {
   const [actionTarget, setActionTarget] = useState<'submit' | 'publish' | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const [correctionTarget, setCorrectionTarget] = useState<ExamResult | null>(null)
+  const [searchInput, setSearchInput] = useState('')
+  const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
 
   const assessmentQuery = useQuery({
     queryKey: ['assessments', 'detail', id],
@@ -72,16 +77,28 @@ export function AssessmentDetailPage() {
   const assessment = assessmentQuery.data
 
   const resultsQuery = useQuery({
-    queryKey: ['assessments', 'detail', id, 'results'],
+    queryKey: ['assessments', 'detail', id, 'results', search, page],
     queryFn: async () => {
-      const { data } = await api.GET('/api/v1/assessments/{assessment_id}/results', {
-        params: { path: { assessment_id: id } },
-      })
-      return data ?? []
+      const { data, response } = await api.GET(
+        '/api/v1/assessments/{assessment_id}/results',
+        {
+          params: {
+            path: { assessment_id: id },
+            query: {
+              search: search || undefined,
+              page,
+              page_size: PAGE_SIZE,
+            },
+          },
+        },
+      )
+      const rows = data ?? []
+      return { items: rows, total: totalFromResponse(response, rows) }
     },
     enabled: Boolean(assessment),
   })
-  const results = resultsQuery.data ?? []
+  const results = resultsQuery.data?.items ?? []
+  const pageCount = pageCountOf(resultsQuery.data?.total ?? 0)
 
   const scaleQuery = useGradingScale(
     assessment?.grading_scale_id ?? '',
@@ -497,12 +514,27 @@ export function AssessmentDetailPage() {
           ) : resultsQuery.isLoading ? (
             <p className="text-sm text-muted-foreground">Loading results...</p>
           ) : (
-            <DataTable
-              columns={columns}
-              rows={results}
-              getRowId={(result) => result.id}
-              emptyMessage="No marks have been entered for this assessment yet."
-            />
+            <div className="space-y-4">
+              <SearchForm
+                value={searchInput}
+                onChange={setSearchInput}
+                onSubmit={() => {
+                  setSearch(searchInput.trim())
+                  setPage(1)
+                }}
+                placeholder="Search by student name or number"
+                ariaLabel="Search assessment results"
+              />
+              <DataTable
+                columns={columns}
+                rows={results}
+                getRowId={(result) => result.id}
+                emptyMessage="No marks have been entered for this assessment yet."
+                page={page}
+                pageCount={pageCount}
+                onPageChange={setPage}
+              />
+            </div>
           )}
         </CardContent>
       </Card>

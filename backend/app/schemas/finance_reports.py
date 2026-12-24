@@ -21,6 +21,7 @@ class StudentBalancesReport(BaseModel):
     academic_year_id: uuid.UUID | None
     academic_term_id: uuid.UUID | None
     items: list[StudentBalanceItem]
+    total: int
     total_invoiced: Decimal
     total_paid: Decimal
     total_balance: Decimal
@@ -64,6 +65,7 @@ class InvoiceStatementsReport(BaseModel):
     academic_year_id: uuid.UUID | None
     academic_term_id: uuid.UUID | None
     items: list[StudentInvoiceStatement]
+    total: int
 
 
 class CollectionMethodSummary(BaseModel):
@@ -105,6 +107,7 @@ class OutstandingInvoiceItem(BaseModel):
 
 class OutstandingBalancesReport(BaseModel):
     items: list[OutstandingInvoiceItem]
+    total: int
     total_outstanding: Decimal
 
 
@@ -138,4 +141,5 @@ class PaymentReconciliationSummary(BaseModel):
 
 class PaymentReconciliationReport(BaseModel):
     items: list[PaymentReconciliationItem]
+    total: int
     summary: PaymentReconciliationSummary

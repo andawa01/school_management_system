@@ -3,7 +3,9 @@ import { useQuery } from '@tanstack/react-query'
 
 import { api, getErrorMessage } from '@/api/client'
 import type { components } from '@/api/schema'
+import { PAGE_SIZE, pageCountOf, totalFromResponse } from '@/api/pagination'
 import { DataTable, type DataTableColumn } from '@/components/data-table'
+import { SearchForm } from '@/components/search-form'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -24,6 +26,9 @@ export function SummaryTab({ year }: { year: AcademicYear }) {
   const [termId, setTermId] = useState('')
   const [fromDate, setFromDate] = useState('')
   const [toDate, setToDate] = useState('')
+  const [searchInput, setSearchInput] = useState('')
+  const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
 
   const sectionsQuery = useClassSections()
   const sections = sectionsQuery.data ?? []
@@ -41,9 +46,19 @@ export function SummaryTab({ year }: { year: AcademicYear }) {
   const terms = termsQuery.data ?? []
 
   const summaryQuery = useQuery({
-    queryKey: ['attendance', 'summary', year.id, classId, termId, fromDate, toDate],
+    queryKey: [
+      'attendance',
+      'summary',
+      year.id,
+      classId,
+      termId,
+      fromDate,
+      toDate,
+      search,
+      page,
+    ],
     queryFn: async () => {
-      const { data } = await api.GET('/api/v1/attendance/summary', {
+      const { data, response } = await api.GET('/api/v1/attendance/summary', {
         params: {
           query: {
             academic_year_id: year.id,
@@ -51,13 +66,18 @@ export function SummaryTab({ year }: { year: AcademicYear }) {
             academic_term_id: termId || undefined,
             from_date: fromDate || undefined,
             to_date: toDate || undefined,
+            search: search || undefined,
+            page,
+            page_size: PAGE_SIZE,
           },
         },
       })
-      return data ?? []
+      const rows = data ?? []
+      return { items: rows, total: totalFromResponse(response, rows) }
     },
   })
-  const rows = summaryQuery.data ?? []
+  const rows = summaryQuery.data?.items ?? []
+  const pageCount = pageCountOf(summaryQuery.data?.total ?? 0)
 
   const hasFilters = classId !== '' || termId !== '' || fromDate !== '' || toDate !== ''
 
@@ -100,7 +120,10 @@ export function SummaryTab({ year }: { year: AcademicYear }) {
             aria-label="Filter by class"
             className="lg:w-60"
             value={classId}
-            onChange={(event) => setClassId(event.target.value)}
+            onChange={(event) => {
+              setClassId(event.target.value)
+              setPage(1)
+            }}
           >
             <option value="">All class sections</option>
             {sections.map((section) => (
@@ -113,7 +136,10 @@ export function SummaryTab({ year }: { year: AcademicYear }) {
             aria-label="Filter by term"
             className="lg:w-48"
             value={termId}
-            onChange={(event) => setTermId(event.target.value)}
+            onChange={(event) => {
+              setTermId(event.target.value)
+              setPage(1)
+            }}
           >
             <option value="">All terms</option>
             {terms.map((term) => (
@@ -130,7 +156,10 @@ export function SummaryTab({ year }: { year: AcademicYear }) {
               id="summary-from"
               type="date"
               value={fromDate}
-              onChange={(event) => setFromDate(event.target.value)}
+              onChange={(event) => {
+                setFromDate(event.target.value)
+                setPage(1)
+              }}
               className="w-40"
             />
           </div>
@@ -142,7 +171,10 @@ export function SummaryTab({ year }: { year: AcademicYear }) {
               id="summary-to"
               type="date"
               value={toDate}
-              onChange={(event) => setToDate(event.target.value)}
+              onChange={(event) => {
+                setToDate(event.target.value)
+                setPage(1)
+              }}
               className="w-40"
             />
           </div>
@@ -155,12 +187,26 @@ export function SummaryTab({ year }: { year: AcademicYear }) {
                 setTermId('')
                 setFromDate('')
                 setToDate('')
+                setSearchInput('')
+                setSearch('')
+                setPage(1)
               }}
             >
               Clear filters
             </Button>
           ) : null}
         </div>
+
+        <SearchForm
+          value={searchInput}
+          onChange={setSearchInput}
+          onSubmit={() => {
+            setSearch(searchInput.trim())
+            setPage(1)
+          }}
+          placeholder="Search by student name or number"
+          ariaLabel="Search attendance summary"
+        />
 
         <DataTable
           columns={columns}
@@ -175,6 +221,9 @@ export function SummaryTab({ year }: { year: AcademicYear }) {
                 : null
           }
           emptyMessage="No submitted attendance for these filters yet."
+          page={page}
+          pageCount={pageCount}
+          onPageChange={setPage}
         />
       </CardContent>
     </Card>

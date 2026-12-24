@@ -10,7 +10,9 @@ import { z } from 'zod'
 import { api, getErrorMessage } from '@/api/client'
 import type { components } from '@/api/schema'
 import { ConfirmDialog } from '@/components/confirm-dialog'
+import { PAGE_SIZE, pageCountOf, totalFromResponse } from '@/api/pagination'
 import { DataTable, type DataTableColumn } from '@/components/data-table'
+import { SearchForm } from '@/components/search-form'
 import { FormField } from '@/components/form-field'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -199,6 +201,9 @@ export function SessionsTab({ year }: { year: AcademicYear }) {
   const [status, setStatus] = useState<SessionStatus>('')
   const [fromDate, setFromDate] = useState('')
   const [toDate, setToDate] = useState('')
+  const [searchInput, setSearchInput] = useState('')
+  const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
   const [createOpen, setCreateOpen] = useState(false)
   const [actionTarget, setActionTarget] = useState<{
     type: 'submit' | 'lock'
@@ -213,9 +218,19 @@ export function SessionsTab({ year }: { year: AcademicYear }) {
     sectionNames.get(sectionId) ?? 'Unknown class'
 
   const sessionsQuery = useQuery({
-    queryKey: ['attendance', 'sessions', year.id, classId, status, fromDate, toDate],
+    queryKey: [
+      'attendance',
+      'sessions',
+      year.id,
+      classId,
+      status,
+      fromDate,
+      toDate,
+      search,
+      page,
+    ],
     queryFn: async () => {
-      const { data } = await api.GET('/api/v1/attendance/sessions', {
+      const { data, response } = await api.GET('/api/v1/attendance/sessions', {
         params: {
           query: {
             academic_year_id: year.id,
@@ -223,13 +238,18 @@ export function SessionsTab({ year }: { year: AcademicYear }) {
             status: status || undefined,
             from_date: fromDate || undefined,
             to_date: toDate || undefined,
+            search: search || undefined,
+            page,
+            page_size: PAGE_SIZE,
           },
         },
       })
-      return data ?? []
+      const rows = data ?? []
+      return { items: rows, total: totalFromResponse(response, rows) }
     },
   })
-  const sessions = sessionsQuery.data ?? []
+  const sessions = sessionsQuery.data?.items ?? []
+  const pageCount = pageCountOf(sessionsQuery.data?.total ?? 0)
 
   const actionMutation = useMutation({
     mutationFn: async (target: {
@@ -353,7 +373,10 @@ export function SessionsTab({ year }: { year: AcademicYear }) {
             aria-label="Filter by class"
             className="lg:w-60"
             value={classId}
-            onChange={(event) => setClassId(event.target.value)}
+            onChange={(event) => {
+              setClassId(event.target.value)
+              setPage(1)
+            }}
           >
             <option value="">All class sections</option>
             {sections.map((section) => (
@@ -366,7 +389,10 @@ export function SessionsTab({ year }: { year: AcademicYear }) {
             aria-label="Filter by session status"
             className="lg:w-44"
             value={status}
-            onChange={(event) => setStatus(event.target.value as SessionStatus)}
+            onChange={(event) => {
+              setStatus(event.target.value as SessionStatus)
+              setPage(1)
+            }}
           >
             <option value="">All statuses</option>
             <option value="OPEN">Open</option>
@@ -381,7 +407,10 @@ export function SessionsTab({ year }: { year: AcademicYear }) {
               id="sessions-from"
               type="date"
               value={fromDate}
-              onChange={(event) => setFromDate(event.target.value)}
+              onChange={(event) => {
+                setFromDate(event.target.value)
+                setPage(1)
+              }}
               className="w-40"
             />
           </div>
@@ -393,7 +422,10 @@ export function SessionsTab({ year }: { year: AcademicYear }) {
               id="sessions-to"
               type="date"
               value={toDate}
-              onChange={(event) => setToDate(event.target.value)}
+              onChange={(event) => {
+                setToDate(event.target.value)
+                setPage(1)
+              }}
               className="w-40"
             />
           </div>
@@ -406,12 +438,26 @@ export function SessionsTab({ year }: { year: AcademicYear }) {
                 setStatus('')
                 setFromDate('')
                 setToDate('')
+                setSearchInput('')
+                setSearch('')
+                setPage(1)
               }}
             >
               Clear filters
             </Button>
           ) : null}
         </div>
+
+        <SearchForm
+          value={searchInput}
+          onChange={setSearchInput}
+          onSubmit={() => {
+            setSearch(searchInput.trim())
+            setPage(1)
+          }}
+          placeholder="Search by class code or name"
+          ariaLabel="Search attendance sessions"
+        />
 
         <DataTable
           columns={columns}
@@ -420,10 +466,13 @@ export function SessionsTab({ year }: { year: AcademicYear }) {
           isLoading={sessionsQuery.isLoading || sectionsQuery.isLoading}
           error={sessionsQuery.error ? getErrorMessage(sessionsQuery.error) : null}
           emptyMessage={
-            hasFilters
+            hasFilters || search
               ? 'No sessions match these filters.'
               : 'No attendance sessions yet.'
           }
+          page={page}
+          pageCount={pageCount}
+          onPageChange={setPage}
         />
       </CardContent>
 

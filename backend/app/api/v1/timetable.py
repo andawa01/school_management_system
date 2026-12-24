@@ -4,12 +4,13 @@ from datetime import date
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Request, status
+from fastapi import APIRouter, Depends, Query, Request, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import AuthContext, require_permission
 from app.core.database import get_db
 from app.core.exceptions import ForbiddenError
+from app.core.pagination import Page, set_total_header
 from app.models.people import Staff
 from app.schemas.timetable import (
     ClassSubjectAssignmentCreate,
@@ -85,20 +86,26 @@ async def _restrict_to_own_staff(
 async def list_class_subject_assignments(
     context: ReadTimetable,
     db: Annotated[AsyncSession, Depends(get_db)],
+    response: Response,
+    page: Page,
     academic_year_id: Annotated[UUID | None, Query()] = None,
     class_section_id: Annotated[UUID | None, Query()] = None,
     subject_id: Annotated[UUID | None, Query()] = None,
     staff_id: Annotated[UUID | None, Query()] = None,
+    search: Annotated[str | None, Query()] = None,
 ) -> list[ClassSubjectAssignmentResponse]:
-    """List class subject assignments."""
+    """List class subject assignments. Search by class, subject or teacher."""
 
-    rows = await timetable_service.list_class_subject_assignments(
+    rows, total = await timetable_service.list_class_subject_assignments(
         db,
         academic_year_id=academic_year_id,
         class_section_id=class_section_id,
         subject_id=subject_id,
         staff_id=staff_id,
+        search=search,
+        page=page,
     )
+    set_total_header(response, total)
     return [ClassSubjectAssignmentResponse.model_validate(row) for row in rows]
 
 
@@ -252,24 +259,30 @@ async def delete_class_subject_assignment(
 async def list_timetable_slots(
     context: ReadTimetable,
     db: Annotated[AsyncSession, Depends(get_db)],
+    response: Response,
+    page: Page,
     academic_year_id: Annotated[UUID | None, Query()] = None,
     class_section_id: Annotated[UUID | None, Query()] = None,
     staff_id: Annotated[UUID | None, Query()] = None,
     room_id: Annotated[UUID | None, Query()] = None,
     day_of_week: Annotated[int | None, Query(ge=1, le=7)] = None,
+    search: Annotated[str | None, Query()] = None,
 ) -> list[TimetableSlotResponse]:
     """List timetable slots, including ended slots for history."""
 
     safe_staff_id = await _restrict_to_own_staff(db, context, staff_id)
 
-    rows = await timetable_service.list_timetable_slots(
+    rows, total = await timetable_service.list_timetable_slots(
         db,
         academic_year_id=academic_year_id,
         class_section_id=class_section_id,
         staff_id=safe_staff_id,
         room_id=room_id,
         day_of_week=day_of_week,
+        search=search,
+        page=page,
     )
+    set_total_header(response, total)
     return [TimetableSlotResponse.model_validate(row) for row in rows]
 
 

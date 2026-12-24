@@ -8,6 +8,7 @@ from fastapi import (
     Depends,
     File,
     Form,
+    Query,
     Request,
     Response,
     UploadFile,
@@ -17,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import AuthContext, require_permission
 from app.core.database import get_db
+from app.core.pagination import Page, set_total_header
 from app.schemas.documents import StaffDocumentResponse, StudentDocumentResponse
 from app.services import audit_service, documents_service
 
@@ -54,10 +56,19 @@ async def list_student_documents(
     student_id: UUID,
     context: ReadStudents,
     db: Annotated[AsyncSession, Depends(get_db)],
+    response: Response,
+    page: Page,
+    search: Annotated[str | None, Query()] = None,
 ) -> list[StudentDocumentResponse]:
-    """List the documents of one student."""
+    """List the documents of one student. Search by type, file name or note."""
 
-    rows = await documents_service.list_student_documents(db, student_id)
+    rows, total = await documents_service.list_student_documents(
+        db,
+        student_id,
+        search=search,
+        page=page,
+    )
+    set_total_header(response, total)
     return [StudentDocumentResponse.model_validate(row) for row in rows]
 
 
@@ -192,10 +203,19 @@ async def list_staff_documents(
     staff_id: UUID,
     context: ManageStaff,
     db: Annotated[AsyncSession, Depends(get_db)],
+    response: Response,
+    page: Page,
+    search: Annotated[str | None, Query()] = None,
 ) -> list[StaffDocumentResponse]:
-    """List the documents of one staff member."""
+    """List the documents of one staff member. Search by type, name or note."""
 
-    rows = await documents_service.list_staff_documents(db, staff_id)
+    rows, total = await documents_service.list_staff_documents(
+        db,
+        staff_id,
+        search=search,
+        page=page,
+    )
+    set_total_header(response, total)
     return [StaffDocumentResponse.model_validate(row) for row in rows]
 
 

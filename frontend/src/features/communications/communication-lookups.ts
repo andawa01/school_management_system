@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 
 import { api } from '@/api/client'
+import { PAGE_SIZE, totalFromResponse } from '@/api/pagination'
 
 import type {
   AcademicEventStatus,
@@ -48,53 +49,84 @@ export function useNotificationPreferences() {
   })
 }
 
-export function useOutboxEvents(filters: { status?: OutboxStatus } = {}) {
-  const { status } = filters
+export function useOutboxEvents(
+  filters: { status?: OutboxStatus; search?: string; page?: number } = {},
+) {
+  const { status, search, page = 1 } = filters
   return useQuery({
-    queryKey: ['communications', 'outbox', status ?? 'all'],
+    queryKey: ['communications', 'outbox', status ?? 'all', search ?? '', page],
     queryFn: async () => {
-      const { data } = await api.GET('/api/v1/notifications/outbox', {
+      const { data, response } = await api.GET('/api/v1/notifications/outbox', {
         params: {
           query: {
             status,
-            limit: 100,
-            offset: 0,
+            search: search || undefined,
+            page,
+            page_size: PAGE_SIZE,
           },
         },
       })
-      return data ?? []
+      const rows = data ?? []
+      return { items: rows, total: totalFromResponse(response, rows) }
     },
   })
 }
 
-export function useAnnouncements(status?: AnnouncementStatus) {
+export function useAnnouncements(
+  filters: { status?: AnnouncementStatus; search?: string; page?: number } = {},
+) {
+  const { status, search, page = 1 } = filters
   return useQuery({
-    queryKey: ['communications', 'announcements', status ?? 'all'],
+    queryKey: ['communications', 'announcements', status ?? 'all', search ?? '', page],
     queryFn: async () => {
-      const { data } = await api.GET('/api/v1/announcements', {
-        params: { query: { status } },
+      const { data, response } = await api.GET('/api/v1/announcements', {
+        params: {
+          query: {
+            status,
+            search: search || undefined,
+            page,
+            page_size: PAGE_SIZE,
+          },
+        },
       })
-      return data ?? []
+      const rows = data ?? []
+      return { items: rows, total: totalFromResponse(response, rows) }
     },
   })
 }
 
 export function useAcademicEvents(
-  filters: { termId?: string; status?: AcademicEventStatus } = {},
+  filters: {
+    termId?: string
+    status?: AcademicEventStatus
+    search?: string
+    page?: number
+  } = {},
 ) {
-  const { termId, status } = filters
+  const { termId, status, search, page = 1 } = filters
   return useQuery({
-    queryKey: ['communications', 'academic-events', termId ?? 'all', status ?? 'all'],
+    queryKey: [
+      'communications',
+      'academic-events',
+      termId ?? 'all',
+      status ?? 'all',
+      search ?? '',
+      page,
+    ],
     queryFn: async () => {
-      const { data } = await api.GET('/api/v1/academic-events', {
+      const { data, response } = await api.GET('/api/v1/academic-events', {
         params: {
           query: {
             academic_term_id: termId || undefined,
             status,
+            search: search || undefined,
+            page,
+            page_size: PAGE_SIZE,
           },
         },
       })
-      return data ?? []
+      const rows = data ?? []
+      return { items: rows, total: totalFromResponse(response, rows) }
     },
   })
 }
