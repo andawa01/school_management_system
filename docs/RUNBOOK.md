@@ -46,6 +46,8 @@ Fill in every value in `.env.production`. Requirements enforced by the API when 
 - `DEBUG=false`
 - `COOKIE_SECURE=true`
 - `CORS_ORIGINS` contains only explicit `https://` origins, with no `localhost` or `*`
+- `FRONTEND_URL` is an explicit `https://` address, used to build password reset links
+- `RESEND_API_KEY` is set and `EMAIL_FROM` uses a verified sender address
 - `JWT_SECRET_KEY` is at least 32 characters and is not a placeholder
 - `MFA_SECRET_ENCRYPTION_KEY` is a generated Fernet key
 - S3 document storage with bucket and credentials is set
@@ -57,6 +59,8 @@ Generate secrets with:
 python -c "import secrets; print(secrets.token_urlsafe(64))"
 python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
 ```
+
+Password reset emails use [Resend](https://resend.com). Create an API key at <https://resend.com/api-keys>, verify your sending domain in Resend, then set `RESEND_API_KEY`, `EMAIL_FROM` (for example `Pinecrest Academy <no-reply@your-domain>`), and `FRONTEND_URL` in `.env.production`. In development, leave `RESEND_API_KEY` empty: with `DEBUG=true`, the reset link is written to the API log instead.
 
 Keep `.env.production` out of git. The repository ignores `.env.*` except the example files.
 

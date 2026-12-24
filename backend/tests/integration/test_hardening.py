@@ -142,6 +142,9 @@ def _production_settings(**overrides: object) -> Settings:
         "DEBUG": False,
         "COOKIE_SECURE": True,
         "CORS_ORIGINS": "https://school.example.com",
+        "FRONTEND_URL": "https://school.example.com",
+        "RESEND_API_KEY": "re_test_key",
+        "EMAIL_FROM": "Pinecrest Academy <no-reply@school.example.com>",
         "DATABASE_URL": "postgresql+asyncpg://user:pass@postgres:5432/school",
         "JWT_SECRET_KEY": "x" * 64,
         "MFA_SECRET_ENCRYPTION_KEY": "FernetKeyValueNotPlaceholder==",
@@ -173,6 +176,15 @@ def test_production_settings_require_safe_values() -> None:
 
     with pytest.raises(ValidationError, match="S3 storage"):
         _production_settings(STORAGE_BACKEND="memory")
+
+    with pytest.raises(ValidationError, match="FRONTEND_URL"):
+        _production_settings(FRONTEND_URL="http://localhost:5173")
+
+    with pytest.raises(ValidationError, match="RESEND_API_KEY"):
+        _production_settings(RESEND_API_KEY=None)
+
+    with pytest.raises(ValidationError, match="EMAIL_FROM"):
+        _production_settings(EMAIL_FROM="Pinecrest Academy <onboarding@resend.dev>")
 
 
 async def test_backup_and_restore_records_lifecycle(
