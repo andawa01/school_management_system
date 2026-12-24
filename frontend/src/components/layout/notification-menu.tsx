@@ -81,7 +81,15 @@ export function NotificationMenu() {
   })
 
   if (!canRead) {
-    return null
+    return (
+      <button
+        type="button"
+        aria-label="Notifications"
+        className="relative flex h-9 w-9 items-center justify-center rounded-md hover:bg-gray-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1665D8]"
+      >
+        <Bell className="h-5 w-5 text-[#334155]" aria-hidden="true" />
+      </button>
+    )
   }
 
   return (
