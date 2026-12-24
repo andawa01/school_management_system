@@ -4,7 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core import mfa as mfa_core
 from app.core.config import settings
 from app.db.seed import seed_identity
-from app.models.identity import User
+from app.models.identity import Person, User
 from app.services import identity_service, mfa_service
 
 PASSWORD = "correct-horse-battery"
@@ -104,6 +104,188 @@ async def test_login_sets_cookies_and_me_works(
     me = await client.get("/api/v1/auth/me")
     assert me.status_code == 200
     assert me.json()["email"] == EMAIL
+
+
+async def test_me_returns_linked_person_profile(
+    client: AsyncClient,
+    db_session: AsyncSession,
+) -> None:
+    person = Person(
+        first_name="Grace",
+        middle_name="Wanjiru",
+        last_name="Achieng",
+        phone="+254700000001",
+        email="grace.personal@example.com",
+        address="12 School Road",
+    )
+    db_session.add(person)
+    await db_session.flush()
+
+    user = await create_account(db_session)
+    user.person_id = person.id
+    await db_session.commit()
+
+    await login(client)
+    response = await client.get("/api/v1/auth/me")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["full_name"] == "Grace Wanjiru Achieng"
+    assert body["person_id"] == str(person.id)
+    assert body["person"]["first_name"] == "Grace"
+    assert body["person"]["middle_name"] == "Wanjiru"
+    assert body["person"]["last_name"] == "Achieng"
+    assert body["person"]["phone"] == "+254700000001"
+    assert body["person"]["email"] == "grace.personal@example.com"
+    assert body["person"]["address"] == "12 School Road"
+    assert "password_hash" not in body
+
+
+async def test_me_returns_no_person_when_account_is_not_linked(
+    client: AsyncClient,
+    db_session: AsyncSession,
+) -> None:
+    await create_account(db_session)
+    await login(client)
+
+    response = await client.get("/api/v1/auth/me")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["person_id"] is None
+    assert body["full_name"] is None
+    assert body["person"] is None
+
+
+async def test_patch_me_updates_linked_person_details(
+    client: AsyncClient,
+    db_session: AsyncSession,
+) -> None:
+    person = Person(
+        first_name="Grace",
+        middle_name="Wanjiru",
+        last_name="Achieng",
+        phone="+254700000001",
+        email="grace.personal@example.com",
+    )
+    db_session.add(person)
+    await db_session.flush()
+
+    user = await create_account(db_session)
+    user.person_id = person.id
+    await db_session.commit()
+
+    await login(client)
+    response = await client.patch(
+        "/api/v1/auth/me",
+        json={
+            "phone": "+254711111111",
+            "address": "New Road",
+            "gender": "Female",
+            "date_of_birth": "1990-05-12",
+            "email": "grace@example.com",
+        },
+        headers=csrf_headers(client),
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["email"] == EMAIL
+    assert body["full_name"] == "Grace Wanjiru Achieng"
+    assert body["person"]["first_name"] == "Grace"
+    assert body["person"]["middle_name"] == "Wanjiru"
+    assert body["person"]["last_name"] == "Achieng"
+    assert body["person"]["phone"] == "+254711111111"
+    assert body["person"]["address"] == "New Road"
+    assert body["person"]["gender"] == "Female"
+    assert body["person"]["date_of_birth"] == "1990-05-12"
+    assert body["person"]["email"] == "grace@example.com"
+
+    me = await client.get("/api/v1/auth/me")
+    assert me.status_code == 200
+    assert me.json()["person"]["address"] == "New Road"
+
+
+async def test_patch_me_creates_and_links_person_when_missing(
+    client: AsyncClient,
+    db_session: AsyncSession,
+) -> None:
+    await create_account(db_session)
+    await login(client)
+
+    response = await client.patch(
+        "/api/v1/auth/me",
+        json={
+            "first_name": "Admin",
+            "middle_name": "",
+            "last_name": "User",
+            "phone": "+254700000002",
+        },
+        headers=csrf_headers(client),
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["full_name"] == "Admin User"
+    assert body["person_id"] is not None
+    assert body["person"]["first_name"] == "Admin"
+    assert body["person"]["middle_name"] is None
+    assert body["person"]["phone"] == "+254700000002"
+
+    me = await client.get("/api/v1/auth/me")
+    assert me.status_code == 200
+    assert me.json()["full_name"] == "Admin User"
+
+
+async def test_patch_me_requires_names_without_linked_person(
+    client: AsyncClient,
+    db_session: AsyncSession,
+) -> None:
+    await create_account(db_session)
+    await login(client)
+
+    response = await client.patch(
+        "/api/v1/auth/me",
+        json={"phone": "+254700000003"},
+        headers=csrf_headers(client),
+    )
+
+    assert response.status_code == 400
+    assert response.headers["content-type"].startswith("application/problem+json")
+
+    me = await client.get("/api/v1/auth/me")
+    assert me.status_code == 200
+    assert me.json()["person"] is None
+
+
+async def test_patch_me_rejects_blank_first_name(
+    client: AsyncClient,
+    db_session: AsyncSession,
+) -> None:
+    person = Person(first_name="Grace", last_name="Achieng")
+    db_session.add(person)
+    await db_session.flush()
+    user = await create_account(db_session)
+    user.person_id = person.id
+    await db_session.commit()
+    await login(client)
+
+    response = await client.patch(
+        "/api/v1/auth/me",
+        json={"first_name": "   "},
+        headers=csrf_headers(client),
+    )
+
+    assert response.status_code == 400
+
+
+async def test_patch_me_requires_authentication(client: AsyncClient) -> None:
+    response = await client.patch(
+        "/api/v1/auth/me",
+        json={"first_name": "Grace", "last_name": "Achieng"},
+    )
+
+    assert response.status_code == 401
 
 
 async def test_login_rejects_wrong_password(

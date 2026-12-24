@@ -26,6 +26,7 @@ MFA_DISABLED = "auth.mfa_disabled"
 PASSWORD_RESET_REQUESTED = "auth.password_reset_requested"  # noqa: S105
 PASSWORD_RESET_COMPLETED = "auth.password_reset_completed"  # noqa: S105
 USER_CREATED = "user.created"
+USER_PROFILE_UPDATED = "user.profile_updated"
 USER_DEACTIVATED = "user.deactivated"
 USER_SESSIONS_REVOKED = "user.sessions_revoked"
 SETTINGS_SCHOOL_UPDATED = "settings.school_updated"

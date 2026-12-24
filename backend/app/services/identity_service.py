@@ -5,6 +5,7 @@ or once for the initial SCHOOL_ADMIN account through the bootstrap.
 """
 
 import uuid
+from typing import Any
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -12,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.exceptions import BadRequestError, ConflictError, NotFoundError
 from app.core.security import hash_password
 from app.models.identity import (
+    Person,
     Role,
     User,
     UserRoleAssignment,
@@ -83,6 +85,82 @@ async def create_user(
     await db.flush()
 
     return user
+
+
+PERSON_FIELDS = (
+    "first_name",
+    "middle_name",
+    "last_name",
+    "date_of_birth",
+    "gender",
+    "phone",
+    "email",
+    "address",
+)
+
+
+def _clean_person_fields(fields: dict[str, Any]) -> dict[str, Any]:
+    cleaned: dict[str, Any] = {}
+
+    for key, value in fields.items():
+        if isinstance(value, str):
+            value = value.strip() or None
+        cleaned[key] = value
+
+    for key in ("first_name", "last_name"):
+        if key in cleaned and not cleaned[key]:
+            raise BadRequestError("The first name and last name are required.")
+
+    return cleaned
+
+
+async def get_user_person(db: AsyncSession, user: User) -> Person | None:
+    if user.person_id is None:
+        return None
+    return await db.get(Person, user.person_id)
+
+
+def person_snapshot(person: Person | None) -> dict[str, Any] | None:
+    if person is None:
+        return None
+    return {
+        "first_name": person.first_name,
+        "middle_name": person.middle_name,
+        "last_name": person.last_name,
+        "date_of_birth": person.date_of_birth,
+        "gender": person.gender,
+        "phone": person.phone,
+        "email": person.email,
+        "address": person.address,
+    }
+
+
+async def update_own_profile(
+    db: AsyncSession,
+    user: User,
+    *,
+    person_fields: dict[str, Any],
+) -> Person:
+    """Update the person linked to a user. Create and link one when missing."""
+
+    clean = _clean_person_fields(person_fields)
+    person = await get_user_person(db, user)
+
+    if person is None:
+        if not clean.get("first_name") or not clean.get("last_name"):
+            raise BadRequestError(
+                "Enter your first name and last name to create your profile.",
+            )
+        person = Person(**clean)
+        db.add(person)
+        await db.flush()
+        user.person_id = person.id
+    else:
+        for key, value in clean.items():
+            setattr(person, key, value)
+
+    await db.flush()
+    return person
 
 
 async def administrator_exists(db: AsyncSession) -> bool:

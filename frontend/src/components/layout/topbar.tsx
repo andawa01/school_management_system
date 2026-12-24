@@ -1,4 +1,4 @@
-import { Menu, LogOut } from 'lucide-react'
+import { Menu, LogOut, UserRound } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 
 import { GlobalSearch } from '@/components/layout/global-search'
@@ -19,6 +19,14 @@ export interface TopbarProps {
   onOpenNav?: () => void
 }
 
+function initialsFromName(fullName: string | null | undefined): string {
+  const parts = (fullName ?? '').trim().split(/\s+/).filter(Boolean)
+  if (parts.length >= 2) {
+    return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
+  }
+  return parts[0]?.slice(0, 2).toUpperCase() ?? ''
+}
+
 function initialsFromEmail(email: string | undefined): string {
   const local = (email ?? '').split('@')[0] ?? ''
   const parts = local.split(/[._-]+/).filter(Boolean)
@@ -35,7 +43,12 @@ export function Topbar({ onOpenNav }: TopbarProps) {
   const years = yearsQuery.data ?? []
   const currentYear = years.find((year) => year.is_current) ?? years[0]
   const yearLabel = yearsQuery.isLoading ? '...' : (currentYear?.name ?? 'Not set')
-  const initials = initialsFromEmail(user?.email)
+  const person = user?.person
+  const displayName =
+    user?.full_name ??
+    [person?.first_name, person?.last_name].filter(Boolean).join(' ') ??
+    ''
+  const initials = initialsFromName(displayName) || initialsFromEmail(user?.email)
   const roles = user?.roles ?? []
 
   return (
@@ -85,17 +98,34 @@ export function Topbar({ onOpenNav }: TopbarProps) {
               </span>
             </button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-56">
-            <DropdownMenuLabel className="font-normal">
-              <span className="block truncate text-sm font-semibold text-slate-900">
+          <DropdownMenuContent align="end" className="w-64">
+            <DropdownMenuLabel className="space-y-0.5 font-normal">
+              {displayName ? (
+                <span className="block truncate text-sm font-semibold text-slate-900">
+                  {displayName}
+                </span>
+              ) : null}
+              <span className="block truncate text-xs text-slate-500">
                 {user?.email ?? 'Signed in'}
               </span>
-              {roles.length > 0 ? (
+              {person?.phone ? (
                 <span className="block truncate text-xs text-slate-500">
+                  {person.phone}
+                </span>
+              ) : null}
+              {roles.length > 0 ? (
+                <span className="block truncate text-xs text-slate-400">
                   {roles.join(', ')}
                 </span>
               ) : null}
             </DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem asChild className="cursor-pointer">
+              <Link to="/app/profile" className="flex w-full items-center gap-2">
+                <UserRound className="h-4 w-4" aria-hidden="true" />
+                View profile
+              </Link>
+            </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem
               className="cursor-pointer text-red-600 focus:text-red-600"
